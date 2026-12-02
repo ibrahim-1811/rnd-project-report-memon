@@ -3,6 +3,6 @@
 
 \begin{document}
     \begin{abstract}
-        Write your abstract here.
+        Warehouse robots must be matched to orders many times per minute. Classical allocation rules do this quickly, but they cannot say why a robot was chosen, and rules learned by imitating them copy their weaknesses. This project asks whether inductive logic programming (ILP) can learn readable allocation rules from the simulated outcomes of decisions, and not only from a teacher's choices. We built a deterministic grid-warehouse simulator with one-way lanes, directed A* routing, cell reservations and a battery model, in which only the allocation policy changes. The ILP system Popper learns rules from decision-time predicates. Outcome-aware labels come from a robust oracle: it replaces the teacher's choice only when a simulated alternative finishes the workload earlier under three different future policies. We compared 20 allocation policies in 4,800 runs on the training map and 4,800 runs on a held-out map. The outcome-aware rules, three clauses long, completed the workloads 1.4--5.3\% faster than plain imitation of the same teacher in all 16 settings. Against the teacher itself, they were up to 1.8\% slower on the training map (significant in 3 of 8 settings) and up to 1.5\% faster on the held-out map (significant in 5 of 8). Every decision of the learned policy could be replayed and explained by the rule that made it.
     \end{abstract}
 \end{document}

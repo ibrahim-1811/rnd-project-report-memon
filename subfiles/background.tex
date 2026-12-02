@@ -5,6 +5,23 @@
     \section{Background}
     \label{sec:background}
 
-    This is an optional section in which you can introduce concepts, terms, or methods that are important for understanding your approach and that would not directly fit in Sec. \ref{sec:methodology}.
-    If you do not need this section, comment out the respective line in \emph{report.tex}.
+    \subsection{The Allocation Problem}
+    \label{sec:background:problem}
+    A warehouse holds a fleet $R$ of robots and a workload of orders. An order has the fields \texttt{order\_id, item\_id, shelf\_id, quantity, dropoff\_id}. A robot executes an order by driving to the shelf or shelves of the order, picking, driving to the drop-off and dropping. Orders have no priorities, release times or deadlines. All orders of a workload are queued at the start in a fixed first-in-first-out (FIFO) sequence.
+
+    Allocation happens at \emph{decision} times $t$, when robots become free. Let $R_t \subseteq R$ be the free robots that have enough battery, and let $W_t$ be the window of the oldest pending orders, with $|W_t|$ at most the fleet size. A \emph{pair} $(r, o)$ with $r \in R_t$ and $o \in W_t$ is \emph{eligible} if the robot can finish the order and still reach a charger with a reserve (Sec.~\ref{sec:system:battery}). A decision is a matching of eligible pairs: each robot gets at most one order and each order at most one robot.
+
+    The allocator sees only the state at time $t$. It does not know how long robots will wait in traffic, when they will need to charge or how later decisions will turn out. These are \emph{outcomes}, and they are measured after the decision. The main performance measure is the order makespan, the time at which the last order of the workload is completed. Secondary measures are the mean completion time, total distance, energy, waiting time and number of charging sessions.
+
+    \subsection{Inductive Logic Programming and Popper}
+    \label{sec:background:ilp}
+    ILP learns a set of logic rules, called a hypothesis $H$, from background knowledge $B$, positive examples $E^+$ and negative examples $E^-$ \cite{cropper2022ilp}. Ideally, $B \cup H$ entails every example in $E^+$ and no example in $E^-$. In this project an example is a pair at a decision, for instance \texttt{assign(d7,r12,o340)}. The background knowledge is a set of facts about that decision, such as \texttt{best\_finish\_for\_order(d7,r12,o340)}. A learned rule looks like
+    \begin{center}
+        \texttt{assign(D,R,O) :- best\_finish\_for\_order(D,R,O),}\\
+        \texttt{\hspace{4em}near\_best\_cost\_for\_robot(D,R,O).}
+    \end{center}
+    It reads: assign robot $R$ to order $O$ at decision $D$ if $R$ gives the earliest estimated finish for $O$ and $O$ is close to the cheapest order for $R$.
+
+    Popper \cite{cropper2021popper} searches the space of such rules. A \emph{bias} limits the search: it declares which predicates may be used and sets limits on the number of variables, body literals and clauses. Popper generates a candidate program, tests it on the examples and turns each failure into constraints that remove similar programs from the search. With noisy examples, Popper does not require a perfect fit and instead minimises a score that trades errors against program size \cite{hocquette2024noisy}. The result is a short program that can be read by a person and executed directly.
+
 \end{document}

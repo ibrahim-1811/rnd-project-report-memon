@@ -7,10 +7,19 @@
 
     \subsection{Summary}
     \label{sec:conclusions:summary}
+    This project studied whether inductive logic programming can learn readable robot--order allocation rules from the outcomes of decisions. We built a deterministic grid-warehouse testbed in which only the allocation policy changes, learned rules with Popper from decision-time predicates, and made outcome-aware labels with a robust rollout oracle. In 9,600 sealed runs on a training map and a held-out map, the outcome-aware rules beat plain imitation of the same teacher in every setting. They were slightly slower than their teacher on the training map and faster on the held-out map. Each of their decisions was explained by the clause that made it, and every explanation was confirmed by replay.
 
     \subsection{Contributions}
     \label{sec:conclusions:contributions}
+    \begin{itemize}
+        \item A deterministic warehouse testbed with one-way lanes, directed A* costs, reservation-based traffic and a battery model, in which all allocation policies share the same infrastructure.
+        \item An ILP pipeline from decision-time features to predicates, Popper rules and an online matcher, with a strict separation of decision-time inputs and realised outcomes.
+        \item A robust rollout oracle that changes a teacher's label only when the improvement holds under three different futures.
+        \item A sealed, pre-registered comparison of 20 policies on two maps, with exact and replay-checked explanations of every learned decision.
+    \end{itemize}
 
     \subsection{Future Work}
     \label{sec:conclusions:future_work}
+    Four steps follow directly from the limits of this work. First, train the outcome-aware rules and the imitation rules on the same workloads, so that the effect of the label type can be separated from the effect of the training data. Second, test the grid-aware predicates with a controlled ablation (RQ4). Third, make the oracle cheaper, for example with a fixed rollout horizon, so that it can label large workloads. Fourth, test more layouts and skewed demand, and run the learned rules on real robots.
+
 \end{document}

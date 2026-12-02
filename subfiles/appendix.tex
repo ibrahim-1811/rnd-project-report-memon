@@ -5,15 +5,63 @@
     \section*{Appendix}
     \label{sec:appendix}
 
-    Please limit the main part of the report to 20 pages (not including the references, the statement of originality, and the appendix).
-
-    In your appendix, you can add any additional details about your work, such as:
+    \subsection*{A. Use of AI Assistants}
+    The AI assistants Claude (Anthropic, used through Claude Code) and Codex (OpenAI) were used in this project as follows.
     \begin{itemize}
-        \item extra results that do not necessarily belong in Sec. \ref{sec:evaluation}
-        \item more detailed justifications of certain algorithm design decisions
-        \item algorithm proofs
+        \item \textbf{Software development.} The assistants helped to write, refactor and test program code: the simulator, the data pipeline, the training and evaluation scripts, the dashboard and the cluster job scripts. Typical requests were of the form ``implement this specified module and its tests'' or ``find the cause of this failing test''.
+        \item \textbf{Not used for the research logic.} The research questions, the allocation and learning logic, the design of the oracle, the experimental design, the statistical protocol and the interpretation of the results are the author's own work. The experiments were run and checked by the author.
+        \item \textbf{Illustrations.} The assistants helped to produce the diagrams and plots of this report from the released data and code, for illustration.
+        \item \textbf{Report text.} The assistants helped to draft and edit the text of this report and to check the bibliographic data of the references. All text, numbers and citations were reviewed by the author.
     \end{itemize}
 
-    Additionally, in the case of using AI assistants, describe in detail what content was generated using an AI assistant.
-    In particular, name the AI assistant(s) that you used and how they were used (e.g. which prompts were used, and for which parts of the project).
+    \subsection*{B. Abbreviations}
+    \begin{center}
+        \footnotesize
+        \begin{tabular}{L{0.18\linewidth} L{0.70\linewidth}}
+            \hline
+            \cellcolor{gray!10!white} Abbreviation & \cellcolor{gray!10!white} Meaning \\\hline
+            MRTA & multi-robot task allocation \\
+            ILP & inductive logic programming \\
+            MILP & mixed-integer linear programming \\
+            FIFO & first in, first out \\
+            SOC & state of charge \\
+            A* & A-star shortest path search \\
+            W100, H100 & training map and held-out map \\
+            A, B, C, D & classical, single-teacher ILP, multi-teacher ILP and outcome-aware ILP policies \\\hline
+        \end{tabular}
+    \end{center}
+
+    \subsection*{C. Reproducibility}
+    The code, the 12 released rule files and the campaign results are in the project repository (branch \texttt{release/final-submission}). The rule files and results are pinned by SHA-256 checksums. From the repository root, the statistics of this report can be checked with:
+    \begin{center}
+        \footnotesize
+        \texttt{python3 scripts/restore\_results.py --check}\\
+        \texttt{python3 scripts/restore\_results.py}\\
+        \texttt{pixi run python scripts/report/build\_report.py}
+    \end{center}
+    The last command checks the run data and reproduces every comparison in the released statistics before it writes the results page.
+
+    \subsection*{D. Additional Figures}
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=\textwidth]{E03_efficiency_heatmaps.pdf}
+        \caption{Throughput, distance per order, energy per order and waiting per order of all 20 policies in every setting, as the mean per-workload difference to \texttt{nearest\_astar} (blue is better). Descriptive; no tests.}
+        \label{fig:e03}
+    \end{figure*}
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=\textwidth]{R06_explanations.pdf}
+        \caption{Explanation and replay check. Each decision of D is rebuilt from the run record and re-run with the same rule file; an explanation is accepted only if it reproduces the recorded pick.}
+        \label{fig:r06}
+    \end{figure*}
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{T01_why_D_wins_on_H100.pdf}
+        \caption{Exploratory analysis of the H100 result (descriptive; no tests, no causal claim). (a, b) Makespan of the teacher and D relative to \texttt{nearest\_astar}; (c) map conditions; (d) which clause made each pick; (e) share of pairs that pass the 52\,m charger condition.}
+        \label{fig:t01}
+    \end{figure*}
+
 \end{document}

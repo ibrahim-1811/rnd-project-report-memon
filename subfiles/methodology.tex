@@ -2,11 +2,105 @@
 \documentclass[../report.tex]{subfiles}
 
 \begin{document}
-    \section{Methodology}
+    \section{Learning Allocation Rules}
     \label{sec:methodology}
 
-    Describe all conceptual details about your approach in this section.
-    Add any necessary subsections to improve the presentation.
+    \subsection{Overview}
+    Fig.~\ref{fig:method} shows the method. Classical allocators run on training workloads and their decisions are recorded. Labels are made from these records. Popper learns rules from the labels and from decision-time predicates. The rules are compiled into a rule file that the simulator runs like any other allocator. We compare four groups of policies (Tab.~\ref{tab:arms}). All learned groups use the same predicates, the same thresholds procedure and the same Popper settings. They differ only in how the labels are made.
 
-    Feel free to rename this section to better reflect the concrete topic you are discussing.
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=\textwidth]{R01_research_methodology.pdf}
+        \caption{Method overview: fixed simulator, supervision, rule learning and sealed evaluation. Groups B and C learn from classical teachers; group D learns from robust oracle runs. Note that D and its B counterpart were trained on different data (red note).}
+        \label{fig:method}
+    \end{figure*}
+
+    \begin{table}[!t]
+        \caption{The four groups of allocation policies (20 policies in total).}
+        \label{tab:arms}
+        \centering
+        \footnotesize
+        \begin{tabular}{L{0.30\linewidth} L{0.60\linewidth}}
+            \hline
+            \cellcolor{gray!10!white} Group & \cellcolor{gray!10!white} Supervision \\\hline
+            A: classical (8) & none; the allocators of Tab.~\ref{tab:classical} \\\hline
+            B: single-teacher ILP (8) & the picks of one teacher, one rule set per teacher \\\hline
+            C: multi-teacher ILP (3) & pooled picks of all eight teachers; or the majority or plurality vote of the teachers at the same states \\\hline
+            D: outcome-aware ILP (1) & picks of the robust oracle built on \texttt{multi\_criteria} (Sec.~\ref{sec:method:oracle}) \\\hline
+        \end{tabular}
+    \end{table}
+
+    \subsection{Predicates from Decision-Time Features}
+    \label{sec:method:predicates}
+    Each eligible pair has numeric features computed at the decision: the A* cost of the whole order, the estimated finish time, the energy margin of Eq.~\ref{eq:margin}, the distance from the drop-off to the nearest charger, the FIFO position of the order and simple fleet and traffic measures. Popper works with logical facts, not numbers. We therefore turn features into predicates in two ways. Comparison predicates say how a pair ranks within the decision, for example \texttt{best\_finish\_for\_order(D,R,O)}: no other robot finishes order $O$ earlier. Band predicates compare a feature with a threshold, for example \texttt{near\_charger\_after\_order(D,R,O)}: after the order, robot $R$ is at most 52\,m from a charger. The thresholds are cut-offs fitted on the training runs only and stored in the rule file.
+
+    The vocabulary has five families: cost and finish ranks, order age, battery, the work a robot has done so far, and congestion along the route (for example cell occupancy and route conflicts). Fig.~\ref{fig:symbolic} shows how features become predicates and how Popper learns from them. Only decision-time values are used. Realised waiting, completion times, energy and charging are written to a separate outcome record and are never inputs to a predicate. Robot and order identifiers are used only to join records, not as predicates.
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=\textwidth]{R02_symbolic_learning.pdf}
+        \caption{From decision-time features to a learned program: (a) features of each robot--order pair, (b) thresholds fitted on training data, (c) positive and negative examples, (d) the predicates that D's program uses and (e) D's learned clauses with their precision and recall on the training examples.}
+        \label{fig:symbolic}
+    \end{figure*}
+
+    \subsection{Teacher Supervision (Groups B and C)}
+    \label{sec:method:teachers}
+    The teachers ran on 1,500-order training workloads (seeds 104--110) with 70, 80, 90 and 100 robots. At each sampled decision, a pair the teacher chose is a positive example. About three pairs it did not choose are sampled as negatives, half of them close alternatives and half at random. Each training set uses 800 sampled decisions. Group B learns one rule set from each teacher. Group C learns from all teachers together: from their pooled picks, or from the majority or plurality vote of the eight teachers at the same states.
+
+    \subsection{Robust Outcome Oracle (Group D)}
+    \label{sec:method:oracle}
+    Imitation labels say what a teacher did, not whether it was good. Group D instead labels each decision with the choice that led to a better outcome in simulation. Fig.~\ref{fig:oracle} shows the oracle.
+
+    The oracle starts from a recorded run of the teacher \texttt{multi\_criteria}. At each decision it copies the simulator state and builds up to six candidate pairs: the teacher's pair, pairs proposed by the other teachers, the cheapest other robot for the same order, the best other order for the same robot and one random pair. Each candidate is forced in its own copy, and the run is continued to the end of the workload by a \emph{continuation policy} $\pi$. Candidate $c$ gets the score
+    \begin{equation}
+        s_\pi(c) = \big(M_\pi(c),\ S_\pi(c)\big),
+    \end{equation}
+    where $M_\pi(c)$ is the order makespan and $S_\pi(c)$ the sum of the completion times. This is repeated for three continuation policies, $\Pi = \{\texttt{nearest\_astar}, \texttt{multi\_criteria}, \texttt{milp}\}$. The candidate $c^\ast$ with the best mean score over $\Pi$ is selected. It replaces the teacher's pair $c_T$ only if it is better under \emph{every} continuation:
+    \begin{equation}
+        M_\pi(c^\ast) \le M_\pi(c_T) - \delta \ \ \text{for all } \pi \in \Pi,
+        \label{eq:robust}
+    \end{equation}
+    with $\delta = 2$\,s. If the makespans are equal, a sum of completion times lower by $\delta$ also counts. Otherwise the teacher's pair is kept, even if another candidate would have passed the test. The oracle's run then continues with the chosen pair, and its picks become the positive examples for Popper.
+
+    This is a one-step rollout in the sense of Bertsekas et al.\ \cite{bertsekas1997rollout}, used offline to make labels. We require agreement of three continuations for a reason found during development, on validation seeds only: with one continuation, the oracle beat the teacher, but about half of that gain came from one favourable simulated future, and rules learned from those labels did not beat the teacher. Each rollout runs a whole workload, so the oracle is expensive. It was affordable only on 300-order workloads: 28 runs (seeds 104--110, 70--100 robots). D was therefore trained on different and smaller workloads than its B counterpart, which used the 1,500-order teacher runs.
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=\textwidth]{R03_robust_oracle.pdf}
+        \caption{The robust outcome oracle. At each decision, each candidate pair is forced and the run is continued to the end under three continuation policies. The best-mean candidate replaces the teacher's pair only if it wins under all three by at least 2\,s (Eq.~\ref{eq:robust}). The labels are produced offline; nothing is learned during a run.}
+        \label{fig:oracle}
+    \end{figure*}
+
+    \subsection{Learning with Popper}
+    Popper ran in noisy mode \cite{hocquette2024noisy} with at most 4 variables, 4 body literals and 5 clauses per program, and a time limit of 300\,s. The limit was reached for 10 of the 12 rule sets; Popper then returns the best program found so far. For group D, the 800 sampled decisions gave 4,377 positive and 13,094 negative examples. The learned program has three clauses (Tab.~\ref{tab:rules}).
+
+    \begin{table*}[!t]
+        \caption{The three clauses learned for group D, in priority order, with precision and recall on the training examples and the share of rule-made picks in the campaigns (W100 / H100).}
+        \label{tab:rules}
+        \centering
+        \footnotesize
+        \begin{tabular}{L{0.04\linewidth} L{0.50\linewidth} M{0.07\linewidth} M{0.06\linewidth} M{0.10\linewidth}}
+            \hline
+            \cellcolor{gray!10!white} \# & \cellcolor{gray!10!white} Assign robot $R$ to order $O$ if \dots & \cellcolor{gray!10!white} Precision & \cellcolor{gray!10!white} Recall & \cellcolor{gray!10!white} Share of picks \\\hline
+            1 & $R$ gives the earliest finish for $O$, $O$ is at most 39\% longer than $R$'s cheapest order, and $O$ is the oldest order in the window & 0.70 & 0.01 & 25\% / 12\% \\\hline
+            2 & $R$ gives the earliest finish for $O$, $R$ has the highest energy margin for $O$, and $O$ is the order $R$ can finish first & 0.60 & 0.12 & 55\% / 63\% \\\hline
+            3 & $R$ gives the earliest finish for $O$, $O$ is at most 39\% longer than $R$'s cheapest order, and after $O$ the robot is at most 52\,m from a charger & 0.59 & 0.15 & 20\% / 25\% \\\hline
+        \end{tabular}
+    \end{table*}
+
+    \subsection{Running the Rules Online}
+    \label{sec:method:matching}
+    A rule says which pairs are acceptable, but a decision needs a matching. Fig.~\ref{fig:matching} shows how the rules are used. In each round the rules are evaluated on the remaining eligible pairs. Among the pairs covered by a rule, the simulator picks the one with the smallest key: clause rank, then FIFO position, then route cost, then estimated finish and finally robot identifier. The robot and order of that pair are removed, and the next round starts, because coverage can change once a pair is taken. If no rule covers any remaining pair, a fallback takes the oldest order with the cheapest robot. Rules learned from \texttt{hungarian} and \texttt{milp} are instead matched in one step with the largest possible matching, as their teachers are.
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=\textwidth]{R05_inference_and_matching.pdf}
+        \caption{Running learned rules online (schematic example). In each round the rules are evaluated on the remaining eligible pairs (purple: covered by a rule), the best covered pair is assigned (orange) and its robot and order are removed. The fallback acts only when no remaining pair is covered.}
+        \label{fig:matching}
+    \end{figure*}
+
+    \subsection{Explanations}
+    \label{sec:method:explanations}
+    Every pick of a learned policy is recorded with the clause that made it, or with the fallback. An explanation states the conditions of that clause in words. When there was a close alternative, it also names the condition that the alternative did not meet. Because the explanation is the rule that made the decision, it can be checked: a replay tool rebuilds every decision from the run record, runs the same rule file again and accepts the explanation only if it reproduces the recorded pick.
+
 \end{document}

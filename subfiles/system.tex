@@ -1,0 +1,86 @@
+%!TEX root = ../report.tex
+\documentclass[../report.tex]{subfiles}
+
+\begin{document}
+    \section{Warehouse Testbed}
+    \label{sec:system}
+
+    The testbed is a simulator written for this project in Python. It is deterministic: time is kept as exact rational numbers on a simulated clock, and the same map, workload, fleet and policy always give the same run. Routing, traffic, service, battery and charging are fixed infrastructure. A policy can only choose robot--order pairs. It cannot change routes, traffic priority, speed, service time, battery drain or charger use. A browser dashboard starts runs, and Gazebo \cite{koenig2004gazebo} with ROS~2 \cite{macenski2022ros2} can show the robots of a run. Neither affects the results.
+
+    \subsection{Maps}
+    \label{sec:system:maps}
+    A map is a grid of 1\,m cells drawn in a spreadsheet (Fig.~\ref{fig:maps}). Road cells carry arrows that give the allowed exit directions. All roads are one-way, so two robots never meet head-on in an aisle. Shelves, drop-offs, chargers, holding cells and parking cells are \emph{terminals}. A robot enters a terminal from a neighbouring road and backs out again; it never drives through one. A checker verifies that roads are one-way, strongly connected and that every station can be reached.
+
+    W100 is the training map and the map of the main campaign. H100 is a held-out map with a different shape and aisle direction; no rule set was trained on it. Both have 36 drop-offs, 24 chargers, 12 holding cells and 100 parking cells, so both hold up to 100 robots.
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=\textwidth]{F00_warehouse_maps.pdf}
+        \caption{The two warehouses, drawn from the released map files. (a) W100, used for training and for the main campaign. (b) H100, the held-out map used only for testing. Chevrons show the allowed exits of each one-way road cell.}
+        \label{fig:maps}
+    \end{figure*}
+
+    \subsection{Robots, Routing and Traffic}
+    \label{sec:system:traffic}
+    Robots move one cell at a time at 1.5\,m/s. Picking and dropping each take 1\,s. Routes are planned with A* \cite{hart1968formal} on the directed lane graph, with the Manhattan distance as heuristic. The same route cost is used for allocation and for execution, so predicted and realised distances can be compared.
+
+    Traffic is controlled with a reservation table, in the spirit of cooperative path finding \cite{silver2005cooperative}. A robot that moves holds both its current cell and the next one, and the directed edge between them (Fig.~\ref{fig:traffic}). When two robots want the same cell, a busy robot goes first, then the robot closer to its destination; the robot identifier breaks only exact ties. Head-on swaps are never allowed. A robot that cannot move waits in its cell. Waiting is a normal outcome. Traffic never changes which robot owns an order.
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=\textwidth]{F03_traffic_and_routing.pdf}
+        \caption{Traffic control. (a) One moment at a W100 crossing: a moving robot holds its current and next cell; a robot that wants a held cell waits; a robot picking at a shelf keeps its cell. (b) Reservations over time. (c) Right-of-way rules.}
+        \label{fig:traffic}
+    \end{figure*}
+
+    \subsection{Battery and Charging}
+    \label{sec:system:battery}
+    Each robot starts with a state of charge (SOC) of 100\%. The battery drains by 1\% per 20\,m driven, 1\% per 60\,s of service and 1\% per 300\,s of standing still. A charger adds 1\% per second and charges to 100\%. A pair $(r, o)$ is offered to a policy only if its energy margin is not negative:
+    \begin{equation}
+        m(r,o) = \mathrm{SOC}_r - \big[E(d_{ro}) + E_s(o) + E(d_{o,\mathrm{ch}}) + 10\%\big] \ge 0,
+        \label{eq:margin}
+    \end{equation}
+    where $E(d_{ro})$ is the energy for the A* route of the order, $E_s(o)$ the service energy, $E(d_{o,\mathrm{ch}})$ the energy for the A* route from the drop-off to the nearest charger, and 10\% the fixed reserve. Future waiting is not included, because it is not known at decision time. A robot at or below 10\% finishes its current order and then goes to charge. Chargers are reserved when assigned. If all chargers are busy, the robot waits in a holding cell, and the charging robot with the highest SOC may be asked to leave. Fig.~\ref{fig:battery} shows these rules. They are the same for every policy.
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=\textwidth]{F04_battery_and_charging.pdf}
+        \caption{Battery rules. (a) A pair is eligible only if the energy margin of Eq.~\ref{eq:margin} is not negative. (b) The charger and holding row of W100. (c) The charging states of a robot and of a charger slot.}
+        \label{fig:battery}
+    \end{figure*}
+
+    \subsection{The Decision Loop}
+    \label{sec:system:loop}
+    Fig.~\ref{fig:dispatch} shows one decision. First, robots that must charge leave the pool of free robots. A freed robot is then held for up to 3\,s, so that robots freed close together are allocated together and each decision has a real choice. The window $W_t$ holds the oldest pending orders, as many as there are robots; it is widened only when no pair in it is eligible. For every robot--order pair in the window, the simulator computes decision-time features: the A* cost of the whole order, the estimated finish time, the energy margin and the distance to a charger after the order. Ineligible pairs are removed before the policy sees them. After the policy returns, the simulator checks the assignment again and records the decision. A wrong assignment stops the run with an error; it is never executed.
+
+    \begin{figure*}[!t]
+        \centering
+        \includegraphics[width=\textwidth]{F01_dispatch_flow.pdf}
+        \caption{One decision of the simulator, in four phases: housekeeping, guards, decision and commit. The allocation policy (orange) is the only step that differs between policies.}
+        \label{fig:dispatch}
+    \end{figure*}
+
+    \subsection{Classical Allocators}
+    \label{sec:system:classical}
+    Tab.~\ref{tab:classical} lists the eight classical allocators. They see the same window and the same eligible pairs. They serve as baselines and as teachers for learning. The Hungarian and mixed-integer allocators use SciPy \cite{virtanen2020scipy}; the mixed-integer program is solved with HiGHS \cite{huangfu2018parallelizing}.
+
+    \begin{table}[!t]
+        \caption{The eight classical allocators (group A). $C$: A* route length of the whole order; $T = C/v + $ service time; $N(\cdot)$: min--max normalisation within one decision.}
+        \label{tab:classical}
+        \centering
+        \footnotesize
+        \begin{tabular}{L{0.36\linewidth} L{0.54\linewidth}}
+            \hline
+            \cellcolor{gray!10!white} Allocator & \cellcolor{gray!10!white} Rule \\\hline
+            \texttt{random} & seeded random order of the eligible pairs, then greedy \\\hline
+            \texttt{nearest\_manhattan} & greedy on Manhattan distance (a deliberately naive baseline) \\\hline
+            \texttt{nearest\_astar} & greedy on $C$ \\\hline
+            \texttt{earliest\_finish} & greedy on $T$ \\\hline
+            \texttt{multi\_criteria} & greedy on $0.5N(T) + 0.2N(\text{FIFO age}) + 0.2N(-m) + 0.1N(d_{\mathrm{ch}})$, with $m$ the energy margin and $d_{\mathrm{ch}}$ the charger distance \\\hline
+            \texttt{auction} & oldest order first; the free robot with the lowest $C$ wins \\\hline
+            \texttt{hungarian} & largest matching with the lowest total $C$ \cite{kuhn1955hungarian} \\\hline
+            \texttt{milp} & largest matching with the lowest latest $T$, then lowest total $T$ \\\hline
+        \end{tabular}
+    \end{table}
+
+\end{document}
