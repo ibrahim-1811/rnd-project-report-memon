@@ -44,29 +44,29 @@ Fig.~\ref{fig:1}(a, b) shows the two layouts. H100 differs from W100 in shape, a
 
 A workload is a seeded list of orders, all available at time zero and without priority, release time or deadline, each listing one to three distinct shelves and one drop-off; item quantities do not change the service time. All policies share the workload of a setting, so their runs can be paired. The robots are identical: they start fully charged on parking cells, travel at 1.5 m/s (2/3 s per cell), spend 1 s at each shelf and at the drop-off, and step back one cell into the aisle after each service. Allocation consumes no simulated time, so outcomes do not depend on allocator speed.
 
-Routes are computed by A* on the directed graph with the Manhattan heuristic (Sec.~\ref{sec:IV-B}). The route cost $C_{ro}$ of robot $r$ for an order $o$ with $s_o$ shelves is the length in metres of the shortest route over all visiting orders of the shelves, built from A* legs and one retreat move per stop, and the estimated completion time is
+Routes are computed by A* on the directed graph with the Manhattan heuristic (Sec.~\ref{sec:IV-B}). The route length $L_{ro}$ of robot $r$ for an order $o$ with $s_o$ shelves is the length in metres of the shortest route over all visiting orders of the shelves, built from A* legs and one retreat move per stop, and the estimated completion time is
 
 \begin{equation}
-T_{ro} = \frac{C_{ro}}{v} + s_o\,u_p + u_d ,
+T_{ro} = \frac{L_{ro}}{v} + s_o\,u_p + u_d ,
 \label{eq:6}
 \end{equation}
 
-with speed $v$ and service times $u_p$ per shelf and $u_d$ at the drop-off. Both quantities exclude waiting, which is unknown at decision time. The robot executes the route that defines $C_{ro}$, so prediction and execution differ only through waiting and local side steps.
+with speed $v$ and service times $u_p$ per shelf and $u_d$ at the drop-off. Both quantities exclude waiting, which is unknown at decision time. The robot executes the route that defines $L_{ro}$, so prediction and execution differ only through waiting and local side steps.
 
 A reservation table of time-indexed cell and directed-edge intervals governs execution. A robot moves one cell at a time into a cell reserved for it; two robots may never swap cells, but a closed cycle of three or more may rotate. Conflicting requests favour robots on order missions over robots on support moves such as parking or charging, then the robot with fewer moves left, and the robot identifier breaks only exact ties; on an access edge, the lower-priority robot of a head-on pair may step aside by one cell. The controller can delay robots but never reassigns orders, so waiting and queues are outcomes of allocation, produced by the same rules for every policy.
 
 The state of charge (SOC) falls by one percentage point per 20 m driven, per 60 s of service and per 300 s of waiting or idling, and rises by one point per second on a charger. A pair $(r,o)$ is eligible if a route exists and
 
 \begin{equation}
-\mathrm{SOC}_r \ge E_{ro} = \frac{C_{ro}}{20} + \frac{s_o\,u_p + u_d}{60} + \frac{D_{ro}}{20} + 10 ,
+\mathrm{SOC}_r \ge U_{ro} = \frac{L_{ro}}{20} + \frac{s_o\,u_p + u_d}{60} + \frac{d^{\mathrm{ch}}_{ro}}{20} + 10 ,
 \label{eq:7}
 \end{equation}
 
-where $D_{ro}$ is the directed route length in metres from the robot's position after the order to the nearest charger and 10 points are the reserve; $m_{ro} = \mathrm{SOC}_r - E_{ro}$ is the pair's energy margin. Like Eq.~(\ref{eq:6}), Eq.~(\ref{eq:7}) excludes waiting, so it is a feasibility test, not a guarantee. A robot at or below 10 \% becomes charge-due; a busy robot first completes its order, and an idle one starts the charging workflow at once, with a charger reserved on assignment. If all chargers are occupied, the charging robot with the highest charge may be preempted; it rejoins the fleet only if it is energy-eligible and otherwise moves to a holding cell. A robot becomes available only after it has left the charger cell.
+where $d^{\mathrm{ch}}_{ro}$ is the directed route length in metres from the robot's position after the order to the nearest charger and 10 points are the reserve; $m_{ro} = \mathrm{SOC}_r - U_{ro}$ is the pair's energy margin. Like Eq.~(\ref{eq:6}), Eq.~(\ref{eq:7}) excludes waiting, so it is a feasibility test, not a guarantee. A robot at or below 10 \% becomes charge-due; a busy robot first completes its order, and an idle one starts the charging workflow at once, with a charger reserved on assignment. If all chargers are occupied, the charging robot with the highest charge may be preempted; it rejoins the fleet only if it is energy-eligible and otherwise moves to a holding cell. A robot becomes available only after it has left the charger cell.
 
 A decision is made when robots are free and orders are pending. The dispatcher holds the first free robot for at most $q = 3$ s of simulated time so that several robots can be assigned together, skipping the hold, for example, when enough robots are free for all pending orders. It then offers the free robots that are not charge-due and a window of the oldest pending orders as wide as the fleet, extended in queue order if it contains no eligible pair, and the executor checks the returned pairs for eligibility and uniqueness before starting the missions. Both settings were fixed during development: with a window only as wide as the number of free robots, most decisions offered one robot and one order, on which every allocator agrees, and without the hold the exact allocators chose almost as the greedy ones did.
 
-An order is delivered when its drop-off service completes, which defines $t_o$ in Eq.~(\ref{eq:2}). Each run records the makespan, mean completion time, distance, energy, waiting time and charging events. A ROS 2 node can mirror the simulator in Gazebo for visualisation (Fig.~\ref{fig:1}(c, d)); Gazebo feeds nothing back into decisions, timing or measurements (Appendix C).
+An order is delivered when its drop-off service completes, which defines $t_o$ in Eq.~(\ref{eq:2}). Each run records the makespan, mean completion time, distance, energy, waiting time and charging events. A ROS 2 node can mirror the simulator in Gazebo for visualisation (Fig.~\ref{fig:1}(c, d)); Gazebo feeds nothing back into decisions, timing or measurements (Appendix C). The simulator also has a fleet manager: on W100\_io, a copy of W100 with System In and System Out cells (Fig.~\ref{fig:1}(c, d)), robots can be removed and added during a run. This is a demonstration, and no reported result uses it.
 
 \subsection{Classical Allocators as Baselines and Teachers}
 \label{sec:V-C}
@@ -74,7 +74,7 @@ An order is delivered when its drop-off service completes, which defines $t_o$ i
 Tab.~\ref{tab:2} lists the eight classical allocators, which cover the families of Sec.~\ref{sec:IV-C}: five greedy rankings, a sequential auction and two exact optimisers. All receive the same offered robots, order window and eligible pairs, all execute the chosen pair's directed A* route whatever score they rank by, and all break exact ties by fixed secondary keys, the last of which is the robot identifier.
 
 \begin{table}[!t]
-    \caption{The classical allocators (group A). $C$: directed route length of the whole order; $T$: estimated completion time, Eq.~(\ref{eq:6}); $S$: multi-criteria score, Eq.~(\ref{eq:8}).}
+    \caption{The classical allocators (group A). $L$: directed route length of the whole order; $T$: estimated completion time, Eq.~(\ref{eq:6}); $S$: multi-criteria score, Eq.~(\ref{eq:8}).}
     \label{tab:2}
     \centering
     \footnotesize
@@ -82,40 +82,40 @@ Tab.~\ref{tab:2} lists the eight classical allocators, which cover the families 
         \hline
         \cellcolor{gray!10!white} Allocator & \cellcolor{gray!10!white} Matching & \cellcolor{gray!10!white} Selection rule at one decision \\\hline
         \texttt{random} & greedy & seeded random order of the eligible pairs \\\hline
-        \texttt{nearest\_\allowbreak{}manhattan} & greedy & shortest Manhattan length of the whole order; ties by $C$ \\\hline
-        \texttt{nearest\_\allowbreak{}astar} & greedy & shortest $C$ \\\hline
+        \texttt{nearest\_\allowbreak{}manhattan} & greedy & shortest Manhattan length of the whole order; ties by $L$ \\\hline
+        \texttt{nearest\_\allowbreak{}astar} & greedy & shortest $L$ \\\hline
         \texttt{earliest\_\allowbreak{}finish} & greedy & shortest $T$ \\\hline
         \texttt{multi\_\allowbreak{}criteria} & greedy & lowest $S$ \\\hline
-        \texttt{auction} & sequential auction & orders in queue order; each to the free robot with the lowest $C$ \\\hline
-        \texttt{hungarian} & exact & most pairs, then lowest total $C$ \\\hline
+        \texttt{auction} & sequential auction & orders in queue order; each to the free robot with the lowest $L$ \\\hline
+        \texttt{hungarian} & exact & most pairs, then lowest total $L$ \\\hline
         \texttt{milp} & exact & most pairs, then lowest maximum $T$, then lowest total $T$ \\\hline
     \end{tabular}
 \end{table}
 
-The random and nearest-Manhattan allocators are controls. The first has no objective; the second ranks by the Manhattan length of the whole order, which ignores walls and lane directions (Sec.~\ref{sec:IV-B}), although eligibility and execution use the directed route. The nearest-A* and earliest-finish allocators rank by $C$ and $T$, which for identical robots differ only through the number of shelves of an order. The multi-criteria allocator minimises the fixed weighted score
+The random and nearest-Manhattan allocators are controls. The first has no objective; the second ranks by the Manhattan length of the whole order, which ignores walls and lane directions (Sec.~\ref{sec:IV-B}), although eligibility and execution use the directed route. The nearest-A* and earliest-finish allocators rank by $L$ and $T$, which for identical robots differ only through the number of shelves of an order. The multi-criteria allocator minimises the fixed weighted score
 
 \begin{equation}
-S_{ro} = 0.5\,N(T_{ro}) + 0.2\,N(g_o) + 0.2\,N(-m_{ro}) + 0.1\,N(D_{ro}),
+S_{ro} = 0.5\,N(T_{ro}) + 0.2\,N(g_o) + 0.2\,N(-m_{ro}) + 0.1\,N(d^{\mathrm{ch}}_{ro}),
 \label{eq:8}
 \end{equation}
 
-where $g_o$ is the queue position of order $o$, so that older orders score lower, and $N(\cdot)$ scales each term to $[0,1]$ over the eligible pairs of the decision. The weights were set by hand before the experiments and were not tuned; because $N$ is relative, the same pair can score differently in different decisions. The auction offers the orders oldest first and gives each to the free robot with the lowest route cost, so it is queue-first rather than cost-first. The Hungarian allocator solves the linear assignment problem on $C$ with SciPy's exact solver \cite{virtanen2020scipy}, with a blocking cost on ineligible pairs so that a matching with more pairs always wins. The MILP allocator takes the largest number $K$ of pairs that can be matched, minimises the latest estimated completion time over matchings of $K$ pairs and then, within a small tolerance of that optimum, the total; both stages are solved by HiGHS \cite{huangfu2018parallelizing}.
+where $g_o$ is the queue position of order $o$, so that older orders score lower, and $N(\cdot)$ scales each term to $[0,1]$ over the eligible pairs of the decision. The weights were set by hand before the experiments and were not tuned; because $N$ is relative, the same pair can score differently in different decisions. The auction offers the orders oldest first and gives each to the free robot with the lowest route cost, so it is queue-first rather than cost-first. The Hungarian allocator solves the linear assignment problem on $L$ with SciPy's exact solver \cite{virtanen2020scipy}, with a blocking cost on ineligible pairs so that a matching with more pairs always wins. The MILP allocator takes the largest number $K$ of pairs that can be matched, minimises the latest estimated completion time over matchings of $K$ pairs and then, within a small tolerance of that optimum, the total; both stages are solved by HiGHS \cite{huangfu2018parallelizing}.
 
 As baselines, the allocators span greedy, auction and exact optimisation with distance, time and weighted objectives, and the controls show what is achieved without an objective or without directed routes. As teachers, each is imitated by one policy of group B, six form the voting panel of group C (Sec.~\ref{sec:V-F}), and D's oracle revises runs of the multi-criteria allocator (Sec.~\ref{sec:V-G}). In the sealed runs, no two classical allocators produced identical results.
 
 \subsection{Decision States, Execution Traces and Outcomes}
 \label{sec:V-D}
 
-At every decision, the simulator writes one record per pair of an offered robot and a window order. It holds the decision time and fleet state (free, busy and charging robots, pending and window orders), the robot's position and charge, the order's queue position, number of shelves and drop-off, the route cost $C_{ro}$, the energy terms of Eq.~(\ref{eq:7}), the margin $m_{ro}$, the charger distance $D_{ro}$, eligibility and whether the policy selected the pair. Congestion features are computed from the same state: how many cells of the candidate route other robots occupy now, what fraction of its cells lies on other robots' committed routes, how many nominal same-cell conflicts with those routes arise, in total and within the next 30 s, and with how many robots, and how many robots are within five cells. All are known at the decision.
+At every decision, the simulator writes one record per pair of an offered robot and a window order. It holds the decision time and fleet state (free, busy and charging robots, pending and window orders), the robot's position and charge, the order's queue position, number of shelves and drop-off, the route length $L_{ro}$, the energy terms of Eq.~(\ref{eq:7}), the margin $m_{ro}$, the charger distance $d^{\mathrm{ch}}_{ro}$, eligibility and whether the policy selected the pair. Congestion features are computed from the same state: how many cells of the candidate route other robots occupy now, what fraction of its cells lies on other robots' committed routes, how many nominal same-cell conflicts with those routes arise, in total and within the next 30 s, and with how many robots, and how many robots are within five cells. All are known at the decision.
 
 Outcomes are recorded separately when an order is completed: its start and delivery times, distance, waiting, service time and energy. Decision records never contain realised quantities (Sec.~\ref{sec:IV-A}), and outcomes reach learning only through the oracle's labels (Sec.~\ref{sec:V-G}). Leakage is guarded structurally: fact construction reads only a fixed list of decision-time fields and drops the selection flag, the policy name and abstention markers; facts that mix two decisions or contain constants are rejected; and an evaluation refuses to run a rule set on workloads whose seeds overlap those it was trained on. These checks close the known paths for leakage but cannot prove that none exists. Runs that deadlock or stall are classified as failures and are not used as results.
 
 \subsection{Features and Symbolic Predicates}
 \label{sec:V-E}
 
-The decision records become relational facts about a decision, expressed by two kinds of predicate. \emph{Comparison predicates} relate a pair to the other pairs of the same decision: \texttt{best\_\allowbreak{}finish\_\allowbreak{}for\_\allowbreak{}order(D,R,O)} holds if no other robot can complete \texttt{O} sooner than \texttt{R}, \texttt{earliest\_\allowbreak{}static\_\allowbreak{}finish(D,R,O)} if \texttt{O} is the order that \texttt{R} completes soonest, \texttt{best\_\allowbreak{}margin\_\allowbreak{}for\_\allowbreak{}order(D,R,O)} if \texttt{R} keeps the largest energy margin among the robots for \texttt{O}, and \texttt{oldest\_\allowbreak{}fifo(D,O)} if \texttt{O} is the oldest order of the decision. \emph{Band predicates} compare a feature with a cutoff: \texttt{near\_\allowbreak{}best\_\allowbreak{}cost\_\allowbreak{}for\_\allowbreak{}robot(D,R,O)} holds if the relative excess of $C_{ro}$ over the robot's cheapest order, $(C_{ro} - \min_{j} C_{rj}) / \max(\min_{j} C_{rj}, 1\,\mathrm{m})$, is below a cutoff, and \texttt{near\_\allowbreak{}charger\_\allowbreak{}after\_\allowbreak{}order(D,R,O)} if $D_{ro}$ is at most a cutoff. The bias offers 31 body predicates in five families: 12 base predicates on route cost, completion time and queue order, 7 congestion predicates, 7 extended predicates on cost regret, order age and fleet load, 4 battery predicates and 1 workload predicate. Robot and order identifiers appear only as arguments, never as predicates or constants of a rule.
+The decision records become relational facts about a decision, expressed by two kinds of predicate. \emph{Comparison predicates} relate a pair to the other pairs of the same decision: \texttt{best\_\allowbreak{}finish\_\allowbreak{}for\_\allowbreak{}order(D,R,O)} holds if no other robot can complete \texttt{O} sooner than \texttt{R}, \texttt{earliest\_\allowbreak{}static\_\allowbreak{}finish(D,R,O)} if \texttt{O} is the order that \texttt{R} completes soonest, \texttt{best\_\allowbreak{}margin\_\allowbreak{}for\_\allowbreak{}order(D,R,O)} if \texttt{R} keeps the largest energy margin among the robots for \texttt{O}, and \texttt{oldest\_\allowbreak{}fifo(D,O)} if \texttt{O} is the oldest order of the decision. \emph{Band predicates} compare a feature with a cutoff: \texttt{near\_\allowbreak{}best\_\allowbreak{}cost\_\allowbreak{}for\_\allowbreak{}robot(D,R,O)} holds if the relative excess of $L_{ro}$ over the robot's cheapest order, $(L_{ro} - \min_{j} L_{rj}) / \max(\min_{j} L_{rj}, 1\,\mathrm{m})$, is below a cutoff, and \texttt{near\_\allowbreak{}charger\_\allowbreak{}after\_\allowbreak{}order(D,R,O)} if $d^{\mathrm{ch}}_{ro}$ is at most a cutoff. The bias offers 31 body predicates in five families: 12 base predicates on route cost, completion time and queue order, 7 congestion predicates, 7 extended predicates on cost regret, order age and fleet load, 4 battery predicates and 1 workload predicate. Robot and order identifiers appear only as arguments, never as predicates or constants of a rule.
 
-Cutoffs are fitted for each training corpus before examples are sampled, as fixed percentiles of the feature over all eligible pairs of the decisions that offered a choice, for example the 25th percentile for cost regret and charger distance (the repository lists all, Appendix C). D's corpus gives 13 threshold keys with 15 cutoffs, fitted on 616,214 pairs: a pair is near the robot's best cost if its relative excess is below 0.390, and an order ends near a charger if $D_{ro} \le 52$ m. The policy uses the same cutoffs at run time, also on H100.
+Cutoffs are fitted for each training corpus before examples are sampled, as fixed percentiles of the feature over all eligible pairs of the decisions that offered a choice, for example the 25th percentile for cost regret and charger distance (the repository lists all, Appendix C). D's corpus gives 13 threshold keys with 15 cutoffs, fitted on 616,214 pairs: a pair is near the robot's best cost if its relative excess is below 0.390, and an order ends near a charger if $d^{\mathrm{ch}}_{ro} \le 52$ m. The policy uses the same cutoffs at run time, also on H100.
 
 Comparison predicates match the structure of an allocation choice and do not depend on absolute distances, so a rule can apply to other fleet sizes and layouts; percentile cutoffs need no hand-set values, but a cutoff fitted on W100 may suit H100 less well. Each literal is a statement that a person can check, which makes a rule readable.
 
@@ -158,21 +158,21 @@ with margin $\delta = 2$ s and tolerance $\epsilon = 10^{-9}$ s. The first condi
 \Ensure positive examples $P$
 \State $x \gets$ initial state of $\rho$;\; $\Omega \gets \emptyset$ \Comment{overrides}
 \ForAll{decisions $d$ of the oracle run, in order}
-  \State $B \gets$ teacher's matching in state $x$
-  \State $b \gets$ pair of $B$ with the oldest order \Comment{pivot}
-  \State $\mathcal{C} \gets \{b, c_{\mathrm{rob}}, c_{\mathrm{ord}}, c_{\mathrm{rnd}}\}$ \Comment{those that exist}
-  \If{$|\mathcal{C}| \ge 2$}
-    \ForAll{$c \in \mathcal{C}$ and $k \in K$} \Comment{each in a clone of $x$}
-      \State $s_k(c) \gets \textsc{Rollout}\big(x, \textsc{Force}(B, c), k\big)$
+  \State $\mu \gets$ teacher's matching in state $x$
+  \State $b \gets$ pair of $\mu$ with the oldest order \Comment{pivot}
+  \State $\mathcal{Q} \gets \{b, c_{\mathrm{rob}}, c_{\mathrm{ord}}, c_{\mathrm{rnd}}\}$ \Comment{those that exist}
+  \If{$|\mathcal{Q}| \ge 2$}
+    \ForAll{$c \in \mathcal{Q}$ and $k \in K$} \Comment{each in a clone of $x$}
+      \State $s_k(c) \gets \textsc{Rollout}\big(x, \textsc{Force}(\mu, c), k\big)$
     \EndFor
-    \State $\mathcal{C} \gets \{c \in \mathcal{C} : \text{no rollout of } c \text{ stalled}\}$
-    \State $\bar{s}(c) \gets \frac{1}{|K|}\sum_{k \in K} s_k(c)$ for all $c \in \mathcal{C}$
-    \State $c^{*} \gets \arg\min_{c \in \mathcal{C}} \big(\bar{s}(c), \mathrm{rank}(c)\big)$ \Comment{lexicographic}
-    \If{$b \in \mathcal{C}$, $c^{*} \neq b$, $\mathrm{beats}(s_k(c^{*}), s_k(b))\ \forall k$}
-      \State $B \gets \textsc{Force}(B, c^{*})$;\; $\Omega \gets \Omega \cup \{(d, c^{*})\}$
+    \State $\mathcal{Q} \gets \{c \in \mathcal{Q} : \text{no rollout of } c \text{ stalled}\}$
+    \State $\bar{s}(c) \gets \frac{1}{|K|}\sum_{k \in K} s_k(c)$ for all $c \in \mathcal{Q}$
+    \State $c^{*} \gets \arg\min_{c \in \mathcal{Q}} \big(\bar{s}(c), \mathrm{rank}(c)\big)$ \Comment{lexicographic}
+    \If{$b \in \mathcal{Q}$, $c^{*} \neq b$, $\mathrm{beats}(s_k(c^{*}), s_k(b))\ \forall k$}
+      \State $\mu \gets \textsc{Force}(\mu, c^{*})$;\; $\Omega \gets \Omega \cup \{(d, c^{*})\}$
     \EndIf
   \EndIf
-  \State $x \gets$ state after executing $B$ in $x$
+  \State $x \gets$ state after executing $\mu$ in $x$
 \EndFor
 \State $\rho' \gets$ replay of $\rho$ with $\Omega$ \Comment{must equal the oracle run}
 \State \Return $P \gets$ selected contested pairs of all decisions of $\rho'$
@@ -192,9 +192,9 @@ The labels rest on assumptions. The simulator is deterministic, so a branch meas
 \subsection{Popper Training, Learning Constraints and Rule Compilation}
 \label{sec:V-H}
 
-Each policy is learned by Popper (source revision v4.4.0) in its noisy mode, which minimises the MDL cost of Eq.~(\ref{eq:5}), from the facts and examples of Secs.~\ref{sec:V-E} to \ref{sec:V-G}. The bias declares the typed head \texttt{assign(D,R,O)}, the 31 typed body predicates with their argument directions, and at most four variables and four body literals per clause and five clauses and 24 literals per program. Each search is limited to 300 s, after which the best program found so far is returned. Ten of the twelve released searches, D's included, reached this limit, so the released programs are the best found in the time allowed, not proven minima of Eq.~(\ref{eq:5}).
+Each policy is learned by Popper (source revision v4.4.0) in its noisy mode, which minimises the MDL cost of Eq.~(\ref{eq:5}), from the facts and examples of Secs.~\ref{sec:V-E} to \ref{sec:V-G}. The bias declares the typed head \texttt{assign(D,R,O)}, the 31 typed body predicates with their argument directions, and at most four variables and four body literals per clause, five clauses per hypothesis and 24 literals per program. Each search is limited to 300 s, after which the best program found so far is returned. Ten of the twelve released searches, D's included, reached this limit, so the released programs are the best found in the time allowed, not proven minima of Eq.~(\ref{eq:5}).
 
-The returned program is compiled into an executable rule artifact. Clauses are canonicalised, checked against the allowed predicates, deduplicated and ranked by Laplace precision $(TP+1)/(TP+FP+2)$ on the training examples, shorter clauses first on ties. The compiler keeps at most five clauses, by forward selection of those that reduce training errors most; this cap acted once, for the MILP imitation, whose returned program had six clauses although the bias declared five. The artifact stores the ranked clauses and fitted cutoffs with content hashes, which the simulator checks before use.
+The returned program is compiled into an executable rule artifact. Clauses are canonicalised, checked against the allowed predicates, deduplicated and ranked by Laplace precision $(TP+1)/(TP+FP+2)$ on the training examples, shorter clauses first on ties. The compiler keeps at most five clauses, by forward selection of those that reduce training errors most; this cap acted once, for the MILP imitation. The five-clause limit of the bias bounds each hypothesis that Popper generates, but not the program it returns: in noisy mode Popper's combiner assembles the returned program from several generated hypotheses and, in the installed revision, does not check the clause limit, only the literal cap. The MILP search therefore returned six clauses (24 literals, exactly the cap), and the compiler enforces the limit of five itself. The artifact stores the ranked clauses and fitted cutoffs with content hashes, which the simulator checks before use.
 
 \begin{table*}[!t]
     \caption{The rule set of the outcome-aware policy D. All clauses have the head \texttt{assign(D,R,O)}; TP and FP are true and false positives of each clause on D's training examples.}
@@ -210,7 +210,7 @@ The returned program is compiled into an executable rule artifact. Clauses are c
     \end{tabular}
 \end{table*}
 
-Tab.~\ref{tab:4} lists D's program. Its three clauses have nine body literals, and all three require \texttt{best\_\allowbreak{}finish\_\allowbreak{}for\_\allowbreak{}order}: the robot must be the one that completes the order soonest. The clauses add queue age, energy margin or the distance to a charger after the order. No congestion predicate was selected, although seven were available. On its 4,377 positive and 13,094 negative training examples, the program has a precision of 0.58 and a recall of 0.24, and its MDL cost is $3{,}323 + 761 + 12 = 4{,}096$ (false negatives, false positives and literals). The low recall means that most labelled choices are covered by no clause; at run time the fallback makes such picks (Sec.~\ref{sec:V-I}). In the decision of Tab.~\ref{tab:3}, clauses 2 and 3 cover the oracle's pair, whereas no clause covers the teacher's pair, because robot 89 could complete O0119 sooner.
+Tab.~\ref{tab:4} lists D's program. Its three clauses have nine body literals, and all three require \texttt{best\_\allowbreak{}finish\_\allowbreak{}for\_\allowbreak{}order}: the robot must be the one that completes the order soonest. The clauses add queue age, energy margin or the distance to a charger after the order. No congestion predicate was selected, although seven were available. On its 4,377 positive and 13,094 negative training examples, the program has a precision of 0.58 and a recall of 0.24, and its MDL cost is $3{,}323 + 761 + 12 = 4{,}096$ (false negatives, false positives and literals). The low recall means that most labelled choices are covered by no clause. Run-time coverage is a different quantity: a decision offers many eligible pairs, and a pick counts as made by a clause as soon as a clause covers any one of them, so clauses can make most picks while covering few of the teacher's choices (Secs.~\ref{sec:V-I} and \ref{sec:VI-G}). The fallback makes the picks for which no pair is covered. In the decision of Tab.~\ref{tab:3}, clauses 2 and 3 cover the oracle's pair, whereas no clause covers the teacher's pair, because robot 89 could complete O0119 sooner.
 
 Popper suits the problem because it learns from noisy examples with an explicit size penalty, accepts a typed relational bias and returns definite clauses that compile directly into rules; answer set learners and decision-tree extraction (Sec.~\ref{sec:II}) were not evaluated. Whether a search longer than 300 s would give a better policy was not tested.
 
@@ -220,7 +220,7 @@ Popper suits the problem because it learns from noisy examples with an explicit 
 At run time, a learned policy receives exactly the inputs of a classical allocator. It computes the features its predicates need, evaluates the facts over the eligible pairs and gives each pair the rank of the best clause that covers it. Because the rules state which pairs are acceptable rather than a complete matching, a matcher turns coverage into a decision. The iterative matcher, used by ten of the twelve learned policies including D, repeatedly takes the pair with the lexicographically smallest key
 
 \begin{equation}
-\big(\text{uncovered},\ \text{clause rank},\ g_o,\ C_{ro},\ T_{ro},\ \text{robot identifier}\big),
+\big(\text{uncovered},\ \text{clause rank},\ g_o,\ L_{ro},\ T_{ro},\ \text{robot identifier}\big),
 \label{eq:10}
 \end{equation}
 
@@ -233,7 +233,7 @@ The matcher (iterative or cardinality, as above), its tie keys and the fallback 
 
 Every pick of a learned policy records whether a clause or the fallback made it, and which clause. The explanation renders each body literal of that clause as a sentence with the decision-time values behind it, evaluated on the pairs that remained when the pick was made. A contrastive part names the runner-up and the condition it failed; a pick decided by the robot identifier is reported as an engineering tie-break, and a fallback pick as a fallback. At decision 50 of the W100 run with 1,500 orders, 100 robots and seed 201, for example, clause 2 of D assigned robot 57 to order O0386 and recorded: ``robot\_057 takes O0386. Because robot\_057 finishes O0386 soonest (42 s, next best 44 s); robot\_057 has the most battery to spare for O0386 (76\% left after the trip, the way to a charger and the reserve); O0386 is the order robot\_057 finishes soonest (42 s). Why not robot\_081: robot\_081 would finish O0386 in 44 s, not the soonest (42 s); robot\_081 has less battery to spare for O0386 (75\% against 76\%).''
 
-Explanations are verified by replay: for every recorded decision of a run, the candidate pairs are rebuilt from the run's records, the same rule artifact and matcher are run again, and the picks must equal the recorded ones; a single difference fails the check. A successful replay shows that the reason recorded for a pick is the reason that produced it.
+Explanations are verified by replay: for every recorded decision of a run, the candidate pairs are rebuilt from the run's records, the same rule artifact and matcher are run again, and the picks must equal the recorded ones; a single difference fails the check. A successful replay shows that the released rules and matcher reproduce the recorded pick, clause and round from the recorded facts; the explanation is generated from that replay.
 
 Sec.~\ref{sec:VI} keeps four quantities apart. \emph{Rule coverage} is the share of a policy's picks made by a clause rather than the fallback. \emph{Explanation coverage}, as defined in the proposal, is the share of decisions, here picks, explained from matched predicates, with the rest identified as unexplained; since every clause pick is rendered and every fallback pick is reported as unexplained, it equals rule coverage here, but it is a property of the explanation generator rather than of the policy. \emph{Replay fidelity} is the share of recorded decisions that the replay reproduces exactly. \emph{Human interpretability}, whether people understand and can use the explanations, was not measured. None of the first three implies the fourth, and high rule coverage does not imply good allocation.
 

@@ -20,7 +20,7 @@ At a decision time $t$, let $R_t$ be the robots offered for assignment, $O_t$ th
 \label{eq:1}
 \end{equation}
 
-so a decision is a matching in the bipartite graph of robots and orders. Allocators differ in the matching they choose: a cost-based allocator scores each pair, for example by its route length $C_{ro}$ or its estimated completion time $T_{ro}$, and selects a matching that is cheap under that score.
+so a decision is a matching in the bipartite graph of robots and orders. Allocators differ in the matching they choose: a cost-based allocator scores each pair, for example by its route length $L_{ro}$ or its estimated completion time $T_{ro}$, and selects a matching that is cheap under that score.
 
 The quality of an allocation is known only after execution. If order $o$ is delivered at time $t_o$, the makespan of a workload of $N$ orders and its mean completion time are
 
@@ -57,14 +57,14 @@ Exact allocators solve an optimisation problem at each decision. Maximising the 
 \subsection{Inductive Logic Programming}
 \label{sec:IV-D}
 
-Inductive logic programming (ILP) induces logic programs from examples \cite{muggleton1991ilp}. In the setting of learning from entailment, as presented by Cropper and Duman\v{c}i\'c \cite{cropper2022ilp}, the input is background knowledge $B$, positive examples $E^+$ and negative examples $E^-$, and the goal is a hypothesis $H$ that, together with $B$, entails every positive example ($H$ is complete) and no negative example ($H$ is consistent):
+Inductive logic programming (ILP) induces logic programs from examples \cite{muggleton1991ilp}. In the setting of learning from entailment, as presented by Cropper and Duman\v{c}i\'c \cite{cropper2022ilp}, the input is background knowledge $\mathcal{B}$, positive examples $E^+$ and negative examples $E^-$, and the goal is a hypothesis $\mathcal{H}$ that, together with $\mathcal{B}$, entails every positive example ($\mathcal{H}$ is complete) and no negative example ($\mathcal{H}$ is consistent):
 
 \begin{equation}
-\forall e \in E^{+}: B \cup H \models e, \qquad \forall e \in E^{-}: B \cup H \not\models e .
+\forall e \in E^{+}: \mathcal{B} \cup \mathcal{H} \models e, \qquad \forall e \in E^{-}: \mathcal{B} \cup \mathcal{H} \not\models e .
 \label{eq:4}
 \end{equation}
 
-In this project, $B$ is a set of ground facts that describe one decision, an example is an atom \texttt{assign(d,r,o)} stating that robot \texttt{r} should or should not take order \texttt{o} at decision \texttt{d}, and $H$ is a set of definite clauses such as
+In this project, $\mathcal{B}$ is a set of ground facts that describe one decision, an example is an atom \texttt{assign(d,r,o)} stating that robot \texttt{r} should or should not take order \texttt{o} at decision \texttt{d}, and $\mathcal{H}$ is a set of definite clauses such as
 
 {\footnotesize
 \begin{verbatim}
@@ -74,7 +74,7 @@ assign(D,R,O) :-
 \end{verbatim}
 }
 
-The clause reads: at decision \texttt{D}, assign robot \texttt{R} to order \texttt{O} if no other robot can finish \texttt{O} sooner and the robot ends close to a charger after \texttt{O}. The relations in the body are \emph{predicates} defined on decision-time features, and \texttt{assign/3} is the \emph{target}. A clause covers a pair if every literal of its body is a fact of $B$ for that pair, and a hypothesis covers a pair if any of its clauses does. Learned clauses can therefore be read as rules and executed as a policy: given the facts of a new decision, they determine which pairs are covered.
+The clause reads: at decision \texttt{D}, assign robot \texttt{R} to order \texttt{O} if no other robot can finish \texttt{O} sooner and the robot ends close to a charger after \texttt{O}. The relations in the body are \emph{predicates} defined on decision-time features, and \texttt{assign/3} is the \emph{target}. A clause covers a pair if every literal of its body is a fact of $\mathcal{B}$ for that pair, and a hypothesis covers a pair if any of its clauses does. Learned clauses can therefore be read as rules and executed as a policy: given the facts of a new decision, they determine which pairs are covered.
 
 A language bias declares which predicates may appear in the head and body and sets limits on variables, literals and clauses, which makes the search finite and keeps rules short.
 
@@ -95,8 +95,8 @@ where $\mathrm{size}(h)$ is the number of literals in $h$, and $fn(h)$ and $fp(h
 \subsection{Rollout-Based Policy Improvement}
 \label{sec:IV-F}
 
-Rollout improves a base heuristic by simulation. In the formulation of Bertsekas, Tsitsiklis and Wu \cite{bertsekas1997rollout}, a heuristic $H$ constructs a complete solution from any state $j$ with cost $H(j)$. The rollout algorithm builds its solution step by step: at each step it runs $H$ to completion from every possible next state and moves to the next state with the lowest $H(j)$. If $H$ is sequentially consistent or, more generally, sequentially improving, the rollout solution is no worse than the solution of $H$ (Propositions 1 and 2); without that property, rollout can produce a worse solution.
+Rollout improves a base heuristic by simulation. In the formulation of Bertsekas, Tsitsiklis and Wu \cite{bertsekas1997rollout}, a base heuristic $\pi_0$ constructs a complete solution from any state $j$ with cost $J(j)$. The rollout algorithm builds its solution step by step: at each step it runs $\pi_0$ to completion from every possible next state and moves to the next state with the lowest $J(j)$. If $\pi_0$ is sequentially consistent or, more generally, sequentially improving, the rollout solution is no worse than the solution of $\pi_0$ (Propositions 1 and 2); without that property, rollout can produce a worse solution.
 
-In warehouse allocation, a state is the complete simulator state at a decision, a next state results from committing one candidate assignment, and a classical allocator that completes the workload plays the role of $H$, with the resulting makespan as its cost. Sec.~\ref{sec:V-G} uses rollout offline, only to label training decisions, and departs from this formulation in three respects: it evaluates a small set of candidate assignments rather than every possible one, it requires the selected candidate to win under three different base policies, and it does not establish that these policies are sequentially consistent. The improvement property of rollout therefore does not carry over to the oracle, and the learned rules imitate its labels rather than perform the rollout themselves.
+In warehouse allocation, a state is the complete simulator state at a decision, a next state results from committing one candidate assignment, and a classical allocator that completes the workload plays the role of $\pi_0$, with the resulting makespan as its cost. Sec.~\ref{sec:V-G} uses rollout offline, only to label training decisions, and departs from this formulation in three respects: it evaluates a small set of candidate assignments rather than every possible one, it requires the selected candidate to win under three different base policies, and it does not establish that these policies are sequentially consistent. The improvement property of rollout therefore does not carry over to the oracle, and the learned rules imitate its labels rather than perform the rollout themselves.
 
 \end{document}
