@@ -8,29 +8,45 @@
 
 Automated warehouses use fleets of mobile robots to carry inventory between storage locations and drop-off stations \cite{wurman2008coordinating}. Deciding which robot takes which order is a multi-robot task allocation (MRTA) problem \cite{gerkey2004formal}, and these decisions affect order completion time, fleet utilisation and throughput.
 
-This project asks whether interpretable allocation rules can be learned with Inductive Logic Programming (ILP) from the outcomes of simulated decisions, so that decisions can be traced to explicit rules, and to ask what this costs in performance.
-
-\subsection{Research Problem}
+\subsection{Motivation}
 \label{sec:I-A}
 
-Whether a robot suits an order depends on its position, battery, route and the traffic around it. In a warehouse with one-way aisles, the nearest robot is not always the one with the shortest route, robots sent to the same region wait for each other, and a robot low on battery must charge. An assignment that looks good at decision time can therefore delay the run.
+Whether a robot suits an order depends on its position, battery, route and the traffic around it. In a warehouse with one-way aisles, the nearest robot is not always the one with the shortest route, robots sent to the same region wait for each other, and a robot low on battery must charge, so an assignment that looks good at decision time can delay the run. Classical allocators, such as nearest-robot allocation, weighted scoring, auctions and cost-matrix optimisation \cite{gerkey2004formal,dias2006market,kuhn1955hungarian}, decide by predefined criteria, which can be traced but do not adapt to observed outcomes. Learned allocators derive a policy from demonstrations or interaction \cite{wang2020learning,agrawal2023rtaw}, but a neural policy can be hard to interpret at the level of single decisions \cite{park2022cooperative}. Operators also need to know why a decision was made: sending an order to a more distant robot may be justified by its route, its completion time or its battery, and interpretability matters for the acceptance of automatically designed scheduling rules \cite{branke2016automated}.
 
-Classical allocators, such as nearest-robot allocation, weighted scoring, auctions and cost-matrix optimisation \cite{gerkey2004formal,dias2006market,kuhn1955hungarian}, decide by predefined criteria. Their decisions can be traced to explicit costs, but the criteria do not adapt to observed outcomes. Learned allocators derive a policy from demonstrations or interaction \cite{wang2020learning,agrawal2023rtaw}, but a neural policy can be hard to interpret at the level of single decisions \cite{park2022cooperative}.
-
-ILP represents a policy as executable logical rules \cite{cropper2022ilp}. This project extends the earlier study \emph{Learning Interpretable Scheduling Policies for Online Multi-Robot Task Allocation via Inductive Logic Programming} by Memon et al. \cite{memon2026planrob}, which learned allocation rules with the ILP system Popper \cite{cropper2021popper} by imitating a predefined allocator. Imitation optimises agreement with the teacher, not the outcome of its decisions, so a learned policy can copy the teacher's poor choices. The research problem is whether execution outcomes are a better supervision signal for symbolic allocation rules, and how allocation performance, a grid-aware state representation and decision traceability relate.
-
-\subsection{Relevance}
+\subsection{Problem Statement}
 \label{sec:I-B}
 
-Allocation shapes how the whole fleet moves, and as the fleet grows, assignments interact more through shared routes and chargers. Operators also need to know why a decision was made: sending an order to a more distant robot may be justified by its route, its predicted completion time or its battery. Rules make these conditions inspectable, and interpretability matters for the acceptance of automatically designed scheduling rules by operators and managers \cite{branke2016automated}. The evaluation is limited to simulation: interpretability is measured by rule size, rule coverage and replay, not in a study with people, and no physical robots are used.
+ILP represents a policy as executable logical rules \cite{cropper2022ilp}. This project extends the earlier study \emph{Learning Interpretable Scheduling Policies for Online Multi-Robot Task Allocation via Inductive Logic Programming} by Memon et al. \cite{memon2026planrob}, which learned allocation rules with the ILP system Popper \cite{cropper2021popper} by imitating a predefined allocator. Imitation optimises agreement with the teacher, not the outcome of its decisions, so a learned policy can copy the teacher's poor choices. This research learns allocation rules for sequential order assignment from a fixed pool of pending orders in a warehouse with 70 to 100 robots. It asks whether rules learned from the outcomes of decisions complete a workload faster than rules learned by imitating classical allocators, and whether the decisions stay traceable to the rule that made them. It addresses six research questions and five hypotheses, taken from the project proposal.
 
-\subsection{Approach}
+\textbf{RQ1} How can robot states, task states, grid path features, and execution outcomes be represented as symbolic ILP predicates?
+
+\textbf{RQ2} Can ILP learn compact and executable task allocation rules from multi-strategy simulation traces?
+
+\textbf{RQ3} Does outcome-aware labeling improve allocation performance compared with direct teacher imitation?
+
+\textbf{RQ4} Do grid-aware predicates improve allocation quality compared with ILP rules that do not use path and congestion features?
+
+\textbf{RQ5} How does the learned policy behave as the fleet grows from 70 to 100 robots?
+
+\textbf{RQ6} What is the trade-off between operational performance, runtime, rule complexity, and explanation coverage?
+
+\textbf{H1} Outcome-aware ILP will reduce mean task completion time compared with single-teacher ILP imitation.
+
+\textbf{H2} Outcome-aware ILP will reduce congestion delay compared with nearest-robot and score-based baselines in congested warehouse scenarios.
+
+\textbf{H3} Grid-aware predicates will improve allocation quality compared with ILP rules that use only distance, battery, and workload.
+
+\textbf{H4} Outcome-aware ILP will keep allocation runtime low enough for online task allocation with 70, 80, 90, and 100 robots.
+
+\textbf{H5} Outcome-aware ILP will provide higher explanation coverage than non-symbolic or purely numerical baselines.
+
+The implemented study departs from the proposal. It uses a uniform pool of orders without priorities, release times or deadlines instead of five scenario types; costs routes by directed route length, with congestion entering only as decision-time predicates; learns assignments only, not rejections; and compares alternatives in its oracle by the time of the last delivery and the sum of completion times. All seven strategies that the proposal made mandatory are included, the score-based one as the multi-criteria allocator; the optional genetic-algorithm baseline was not implemented. These departures limit what some questions can answer: H2 and H5 cannot be tested as worded, because congested scenarios were not designed as a separate condition and no coverage measure exists for numerical baselines, and RQ4 and H3 are answered only in part (Tab.~\ref{tab:9}).
+
+\subsection{Proposed Approach}
 \label{sec:I-C}
 
-A deterministic grid-warehouse simulator with directed A* routing \cite{hart1968formal}, reservation-based traffic control, service times, battery drain and charging runs every policy under the same conditions (Sec.~\ref{sec:V-A}). Eight classical allocators serve as baselines and as teachers. Decision states are encoded as predicates that use only information available at decision time. Popper learns rules in three ways: by imitating one teacher, by imitating several, and from outcome-aware labels, which a rollout oracle produces by simulating alternative assignments to the end of the workload under three continuation policies and accepting an alternative only if it is better under all three. The learned policies run in the same simulator, and every assignment records the rule or fallback that made it, so that it can be explained and replayed.
+A deterministic grid-warehouse simulator with directed A* routing \cite{hart1968formal}, reservation-based traffic control and a battery model runs every policy under the same conditions. Eight classical allocators serve as baselines and as teachers, and decision states are encoded as predicates that use only information available at decision time. Popper learns rules by imitating one teacher, by imitating several, and from outcome-aware labels, which a rollout oracle produces by simulating alternative assignments to the end of the workload under three continuation policies and accepting an alternative only if it is better under all three. Every assignment of a learned policy records the rule or fallback that made it, so that it can be explained and replayed. Twenty policies are compared on two warehouse layouts, four fleet sizes and two workload lengths, with 30 paired seeds per setting. The evaluation is limited to simulation, and interpretability is measured by rule size, rule coverage and replay, not in a study with people.
 
-The evaluation compares 20 policies on two warehouse layouts, four fleet sizes from 70 to 100 robots and workloads of 1,500 and 5,000 orders, with 30 paired seeds per setting; a supplementary ablation removes the congestion predicates. The outcome-aware rules were 1.4 \% to 5.3 \% faster than imitation of the same teacher in all 16 settings, slightly slower than the teacher on the training layout and faster on the held-out layout; the campaigns do not show whether the outcome-based labels caused this gain.
-
-The report reviews related work (Sec.~\ref{sec:II}), states the problem, research questions and hypotheses (Sec.~\ref{sec:III}), gives the background (Sec.~\ref{sec:IV}) and the methodology (Sec.~\ref{sec:V}), presents the results (Sec.~\ref{sec:VI}) and concludes in Sec.~\ref{sec:VII}.
+The outcome-aware rules were 1.4 \% to 5.3 \% faster than imitation of the same teacher in all 16 settings, slightly slower than the teacher on the training layout and faster on the held-out layout; the campaigns do not show whether the outcome-based labels caused this gain.
 
 \end{document}
