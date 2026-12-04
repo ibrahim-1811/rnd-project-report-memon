@@ -9,7 +9,7 @@
 \subsection{Experimental Design and Statistical Analysis}
 \label{sec:VI-A}
 
-The evaluation has three parts that are kept apart throughout. Two development experiments decided which outcome-aware policy entered the evaluation: Gate 1 (X1, 120 runs, seeds 116--120) tested the rollout oracle against three teachers, and Gate 2 (X2, 168 oracle runs) tested learned students against their teachers on the validation seeds 116--120. The original evaluation consists of two sealed campaigns, on W100 (X3, seeds 201--230) and on H100 with the same frozen policies (X4, seeds 301--330), each of 4,800 runs. Their 20 policies, settings, seeds and statistical families were fixed before the W100 runs, and H100 was designed after the W100 results were known but before any H100 run. The explanation replay (X5) reads the recorded decisions of these runs. The supplementary ablation (X6, seeds 401--430, 960 runs) was designed after both campaigns under a protocol frozen before its runs. Secondary analyses formulated after the campaigns use campaign data only and are marked exploratory. In total, the evaluation comprises 10,560 runs.
+The evaluation has three parts that are kept apart throughout. Two development experiments decided which outcome-aware policy entered the evaluation: Gate 1 (120 runs, seeds 116--120) tested the rollout oracle against three teachers, and Gate 2 (168 oracle runs) tested learned students against their teachers on the validation seeds 116--120. The original evaluation consists of two sealed campaigns, on W100 (seeds 201--230) and on H100 with the same frozen policies (seeds 301--330), each of 4,800 runs. Their 20 policies, settings, seeds and statistical families were fixed before the W100 runs, and H100 was designed after the W100 results were known but before any H100 run. The explanation replay reads the recorded decisions of these runs. The supplementary ablation (seeds 401--430, 960 runs) was designed after both campaigns under a protocol frozen before its runs. Secondary analyses formulated after the campaigns (SQ1--SQ4, Tab.~\ref{tab:9}) use campaign data only and are marked exploratory. In total, the evaluation comprises 10,560 runs.
 
 Each campaign crosses the 20 policies of Sec.~\ref{sec:V} with two workload lengths (1,500 and 5,000 orders), four fleet sizes (70 to 100 robots) and 30 seeds. A seed fixes the workload, so within a setting every policy executes the same orders with the same simulator, battery model, dispatch hold of 3 s and window equal to the fleet size; only the allocation policy changes. The campaigns ran with 56 parallel workers per node and the ablation with 28, so all computation times are elapsed times under that load. Every run completed every order, with no reservation violation and no missing pair, so none was excluded. The lowest state of charge observed was 4.69 \% on W100 and 2.87 \% on H100; the 10 \% reserve is an eligibility threshold for new assignments, not a floor.
 
@@ -27,10 +27,10 @@ The robust oracle itself remained 4.34 \% faster than its teacher across the 28 
 \subsection{Classical Allocators and Imitation on W100}
 \label{sec:VI-C}
 
-Tab.~\ref{tab:6} summarises makespan for the classical allocators (A), the imitations (B) and the multi-teacher policies (C) on both layouts; this subsection reads the W100 columns and Sec.~\ref{sec:VI-E} the H100 columns.
+Tab.~\ref{tab:6} summarises makespan for the classical allocators (A), the imitations (B) and the multi-teacher policies (C) on both layouts. Each row gives the range, over the eight settings of a layout, of the mean per-seed difference from the comparator in parentheses (negative is faster) and the number of settings with a Holm-significant improvement or deterioration. This subsection reads the W100 columns and Sec.~\ref{sec:VI-E} the H100 columns.
 
 \begin{table}[!t]
-    \caption{Order makespan of the classical allocators (group A) and the multi-teacher policies (C) against nearest-A*, and of each imitation (B) against its teacher: range of the mean per-seed difference over the eight settings of a layout (negative is faster), and the number of settings with a Holm-significant improvement or deterioration.}
+    \caption{Makespan of groups A, B and C.}
     \label{tab:6}
     \centering
     \scriptsize
@@ -65,12 +65,12 @@ Imitation reproduced simple teachers and lost to the strongest. The nearest-A* a
 \subsection{The Outcome-Aware Policy on W100}
 \label{sec:VI-D}
 
-D is compared with the imitation of its own teacher (B multi-criteria), which tests RQ3 and H1, and with the teacher (Fig.~\ref{fig:4}). On W100, D was faster than B in all eight settings, by 1.40 \% to 5.30 \%, and won 25 to 30 of the 30 seeds in each setting; all eight differences are significant. Its mean completion time, the measure named in H1, was 0.15 \% to 3.93 \% lower (six significant), and it drove and used 0.5 \% to 2.5 \% less distance and energy (eight of eight significant). Its total waiting was 7.05 \% to 23.14 \% lower (seven significant), while it waited longer for chargers, by 752 to 3,050 robot-seconds (eight significant). Fig.~\ref{fig:e03} shows these secondary measures for all 20 policies.
+D is compared with the imitation of its own teacher (B multi-criteria), which tests RQ3 and H1, and with the teacher; Fig.~\ref{fig:4} gives each difference in percent of the comparator's mean with its 95 \% interval. On W100, D was faster than B in all eight settings, by 1.40 \% to 5.30 \%, and won 25 to 30 of the 30 seeds in each setting; all eight differences are significant. Its mean completion time, the measure named in H1, was 0.15 \% to 3.93 \% lower (six significant), and it drove and used 0.5 \% to 2.5 \% less distance and energy (eight of eight significant). Its total waiting was 7.05 \% to 23.14 \% lower (seven significant), while it waited longer for chargers, by 752 to 3,050 robot-seconds (eight significant). Fig.~\ref{fig:e03} shows these secondary measures for all 20 policies.
 
 \begin{figure}[!t]
     \centering
     \includegraphics[width=\linewidth]{E05_paired_makespan.pdf}
-    \caption{Paired makespan difference of D against its teacher's imitation and against the teacher (\% of the comparator's mean, 95 \% interval); filled markers are Holm-significant, negative means D is faster.}
+    \caption{Makespan difference of D against B and the teacher.}
     \label{fig:4}
 \end{figure}
 
@@ -102,14 +102,14 @@ A count formulated after the campaigns (SQ3) summarises the agreement: of the 96
 \subsection{Fleet Size and Computation}
 \label{sec:VI-F}
 
-RQ5 and H4 ask how D behaves from 70 to 100 robots and whether it decides quickly enough. The planned tests compare policies within a fleet size, so the trends below are descriptive; changing the fleet size also changes the dispatch window. D's makespan fell as robots were added (Fig.~\ref{fig:fleet}a and b), by 15.7 \% (W100, 1,500 orders), 18.5 \% (W100, 5,000), 30.7 \% (H100, 1,500) and 23.7 \% (H100, 5,000), while total waiting grew by factors of 4.64, 3.89, 2.78 and 2.55 against a factor of 1.43 in fleet size. At 5,000 orders, throughput rose from 2,633 to 3,233 orders per hour on W100 and from 2,859 to 3,749 on H100. Each added robot still shortened the run, but by less than proportionally, and the gain was larger on H100, where waiting grew more slowly. Charging also differed: at 1,500 orders with 100 robots, D averaged 1.0 charging session per run on H100 and 80.9 on W100.
+RQ5 and H4 ask how D behaves from 70 to 100 robots and whether it decides quickly enough. The planned tests compare policies within a fleet size, so the trends below are descriptive; changing the fleet size also changes the dispatch window. D's makespan fell as robots were added (Fig.~\ref{fig:fleet}a and b, mean and 95 \% interval over 30 seeds at 5,000 orders), by 15.7 \% (W100, 1,500 orders), 18.5 \% (W100, 5,000), 30.7 \% (H100, 1,500) and 23.7 \% (H100, 5,000), while total waiting grew by factors of 4.64, 3.89, 2.78 and 2.55 against a factor of 1.43 in fleet size. At 5,000 orders, throughput rose from 2,633 to 3,233 orders per hour on W100 and from 2,859 to 3,749 on H100. Each added robot still shortened the run, but by less than proportionally, and the gain was larger on H100, where waiting grew more slowly. Charging also differed: at 1,500 orders with 100 robots, D averaged 1.0 charging session per run on H100 and 80.9 on W100.
 
-D's typical decision is fast, but its slowest decisions are not bounded (Fig.~\ref{fig:fleet}c and d). Per setting, the mean of the per-run median decision times was 25 to 58 ms and rose with the fleet size. Over the 240 runs of a layout, D's median (31.3 ms on W100, 42.3 ms on H100) was close to the teacher's and less than half of B's (Tab.~\ref{tab:8}). The slowest decision of a run averaged 0.91 to 3.01 s per setting, and in 16 of D's 480 runs one decision took longer than the 3 s dispatch hold (14 of the 30 runs on H100 with 1,500 orders and 100 robots; longest 3.63 s), against 1.76 s for the teacher, which never exceeded it. The imitation B exceeded the hold in 128 of its 480 runs (63 on W100, 65 on H100), so D's tail is shorter than that of the imitation it improves on. These are elapsed times with 56 runs sharing a node, and no time budget was set, so they support no claim about real-time operation.
+D's typical decision is fast, but no upper bound is guaranteed (max.\ 3.63 s; Fig.~\ref{fig:fleet}c and d, boxes from the first to the third quartile, whiskers at the 5th and 95th percentiles). Decision time is reported as the mean of the per-run median decision times. Per setting, D's was 25 to 58 ms and rose with the fleet size. Over the 240 runs of a layout it was 32.8 ms on W100 and 42.2 ms on H100, close to the teacher's (35.0 and 39.5 ms) and less than half of B's (Tab.~\ref{tab:8}). The slowest decision of a run averaged 0.91 to 3.01 s per setting, and in 16 of D's 480 runs one decision took longer than the 3 s dispatch hold (14 of the 30 runs on H100 with 1,500 orders and 100 robots), against 1.76 s for the teacher, which never exceeded it. The imitation B exceeded the hold in 128 of its 480 runs (63 on W100, 65 on H100), so D's tail is shorter than that of the imitation it improves on. These are elapsed times with 56 runs sharing a node, and no time budget was set, so they support no claim about real-time operation.
 
 \begin{figure*}[!t]
     \centering
     \includegraphics[width=\textwidth]{F01c_fleet_latency.pdf}
-    \caption{Order makespan against fleet size at 5,000 orders (mean and 95 \% interval over 30 seeds) and per-run decision times of the teacher, its imitation and D; boxes show quartiles, whiskers the 5th and 95th percentiles.}
+    \caption{Makespan against fleet size (a, b) and per-run decision times (c, d) of D, its teacher and its imitation.}
     \label{fig:fleet}
 \end{figure*}
 
@@ -119,31 +119,31 @@ D's typical decision is fast, but its slowest decisions are not bounded (Fig.~\r
 Tab.~\ref{tab:8} lists every learned policy (rule coverage as defined in Sec.~\ref{sec:V-J}).
 
 \begin{table}[!t]
-    \caption{The 12 learned policies. Coverage is pooled over the 240 runs of a layout; decision times are the median of per-run medians, elapsed under 56 parallel workers.}
+    \caption{The 12 learned policies. Coverage is pooled over the 240 runs of a layout; decision time is the mean of per-run medians, elapsed under 56 parallel workers.}
     \label{tab:8}
     \centering
     \scriptsize
     \begin{tabular}{L{0.13\linewidth} L{0.12\linewidth} L{0.15\linewidth} L{0.13\linewidth} L{0.14\linewidth}}
         \hline
-        \cellcolor{gray!10!white} Policy & \cellcolor{gray!10!white} Clauses / literals & \cellcolor{gray!10!white} Congestion & \cellcolor{gray!10!white} Rule coverage W100 / H100 (\%) & \cellcolor{gray!10!white} Median decision W100 / H100 (ms) \\\hline
-        B nearest-A* & 1 / 2 & no & 100.0 / 100.0 & 38.8 / 42.6 \\\hline
-        B earliest-finish & 4 / 11 & yes & 100.0 / 100.0 & 79.8 / 85.9 \\\hline
-        B multi-criteria & 4 / 12 & yes & 98.3 / 98.2 & 78.5 / 85.6 \\\hline
-        B auction & 3 / 9 & yes & 100.0 / 100.0 & 62.8 / 62.9 \\\hline
-        B Hungarian & 3 / 9 & yes & 58.5 / 67.2 & 81.0 / 89.4 \\\hline
-        B MILP & 5 / 15 & yes & 59.1 / 68.4 & 83.1 / 90.5 \\\hline
-        B nearest-Manhattan & 2 / 6 & no & 45.0 / 44.7 & 29.7 / 33.0 \\\hline
-        B random & 2 / 7 & yes & 39.3 / 45.2 & 63.4 / 63.4 \\\hline
-        C pooled & 4 / 11 & yes & 100.0 / 100.0 & 61.9 / 62.4 \\\hline
-        C majority & 4 / 10 & no & 100.0 / 100.0 & 39.0 / 45.5 \\\hline
-        C plurality & 5 / 12 & no & 100.0 / 100.0 & 24.6 / 26.9 \\\hline
-        D outcome-aware & 3 / 9 & no & 90.2 / 95.1 & 31.3 / 42.3 \\\hline
+        \cellcolor{gray!10!white} Policy & \cellcolor{gray!10!white} Clauses / literals & \cellcolor{gray!10!white} Congestion & \cellcolor{gray!10!white} Rule coverage W100 / H100 (\%) & \cellcolor{gray!10!white} Decision time W100 / H100 (ms) \\\hline
+        B nearest-A* & 1 / 2 & no & 100.0 / 100.0 & 39.6 / 44.1 \\\hline
+        B earliest-finish & 4 / 11 & yes & 100.0 / 100.0 & 85.7 / 93.2 \\\hline
+        B multi-criteria & 4 / 12 & yes & 98.3 / 98.2 & 82.4 / 90.4 \\\hline
+        B auction & 3 / 9 & yes & 100.0 / 100.0 & 63.8 / 67.2 \\\hline
+        B Hungarian & 3 / 9 & yes & 58.5 / 67.2 & 83.7 / 94.2 \\\hline
+        B MILP & 5 / 15 & yes & 59.1 / 68.4 & 84.4 / 96.0 \\\hline
+        B nearest-Manhattan & 2 / 6 & no & 45.0 / 44.7 & 30.2 / 33.9 \\\hline
+        B random & 2 / 7 & yes & 39.3 / 45.2 & 64.8 / 68.3 \\\hline
+        C pooled & 4 / 11 & yes & 100.0 / 100.0 & 63.8 / 68.1 \\\hline
+        C majority & 4 / 10 & no & 100.0 / 100.0 & 40.8 / 45.7 \\\hline
+        C plurality & 5 / 12 & no & 100.0 / 100.0 & 25.3 / 27.8 \\\hline
+        D outcome-aware & 3 / 9 & no & 90.2 / 95.1 & 32.8 / 42.2 \\\hline
     \end{tabular}
 \end{table}
 
-All twelve programs are small, with one to five clauses and 2 to 15 body literals; D has three clauses and nine literals. Size, coverage and quality are not aligned. Six programs decide every pick themselves, yet pooled and plurality behave exactly as auction, one of the slowest allocators, and four imitations leave 32 \% to 61 \% of their picks to the fallback. The seven programs that contain congestion predicates had median decision times of 62 to 90 ms, the five without them 25 to 45 ms; since removing the predicates from D did not make it faster (Sec.~\ref{sec:VI-H}), this association is not the cost of the predicates alone.
+All twelve programs are small, with one to five clauses and 2 to 15 body literals; D has three clauses and nine literals. Size, coverage and quality are not aligned. Six programs decide every pick themselves, yet pooled and plurality behave exactly as auction, one of the slowest allocators, and four imitations leave 32 \% to 61 \% of their picks to the fallback. The seven programs that contain congestion predicates had decision times of 64 to 96 ms, the five without them 25 to 46 ms; since removing the predicates from D did not make it faster (Sec.~\ref{sec:VI-H}), this association is not the cost of the predicates alone.
 
-D's coverage was 90.2 \% of its 780,000 picks on W100 and 95.1 \% on H100. The replay of Sec.~\ref{sec:V-J} (X5, Fig.~\ref{fig:r06}) re-ran D's rules on all 243,920 recorded decisions on W100 and 221,231 on H100 and reproduced every one of the 1,560,000 picks, with no mismatch. The 703,366 and 742,125 clause picks each received an explanation naming the clause and its satisfied conditions, 38.0 and 38.8 words long on average, and the rest were reported as fallback picks. Rule coverage, explanation coverage and replay fidelity are therefore all measured, and each is high for D: an explanation exists for most picks and states the reason that produced the pick. They do not show that people find the explanations useful, which was not measured, and H5 also needs a coverage measure for the numerical baselines, which was not defined.
+D's coverage was 90.2 \% of its 780,000 picks on W100 and 95.1 \% on H100. The replay of Sec.~\ref{sec:V-J} (Fig.~\ref{fig:r06}) re-ran D's rules on all 243,920 recorded decisions on W100 and 221,231 on H100 and reproduced every one of the 1,560,000 picks, with no mismatch. The 703,366 and 742,125 clause picks each received an explanation naming the clause and its satisfied conditions, 38.0 and 38.8 words long on average, and the rest were reported as fallback picks. Rule coverage, explanation coverage and replay fidelity are therefore all measured, and each is high for D: an explanation exists for most picks and states the reason that produced the pick. They do not show that people find the explanations useful, which was not measured, and H5 also needs a coverage measure for the numerical baselines, which was not defined.
 
 \begin{figure}[!t]
     \centering
@@ -155,7 +155,7 @@ D's coverage was 90.2 \% of its 780,000 picks on W100 and 95.1 \% on H100. The r
 \subsection{Supplementary Ablation of the Congestion Predicates}
 \label{sec:VI-H}
 
-RQ4 and H3 ask whether grid-aware predicates improve allocation quality, which the campaigns cannot answer because no arm differs from another only in its vocabulary. The ablation (X6) therefore retrained D without the seven congestion predicates and compared it with the released D. D itself contains no congestion predicate, so the ablation tests whether the vocabulary changes the program the search returns, not the effect of a predicate that D uses. Both arms used the same 28 oracle runs, examples, Popper settings and remaining vocabulary, and both kept the directed route predicates, so the ablation removes congestion but not route information. The 960 runs cover both layouts, both workload lengths, four fleet sizes and 30 paired seeds, with Holm over the 16 settings of each metric. Retraining the control reproduced D exactly (the search hit the 300 s limit, cost 4,096). Without the congestion predicates the search completed in 90.4 s and returned a program of three clauses and 12 literals with a cost of 4,088; both had a precision of about 0.58 and a recall of about 0.24 on the training examples.
+RQ4 and H3 ask whether grid-aware predicates improve allocation quality, which the campaigns cannot answer because no arm differs from another only in its vocabulary. The ablation therefore retrained D without the seven congestion predicates and compared it with the released D. D itself contains no congestion predicate, so the ablation tests whether the vocabulary changes the program the search returns, not the effect of a predicate that D uses. Both arms used the same 28 oracle runs, examples, Popper settings and remaining vocabulary, and both kept the directed route predicates, so the ablation removes congestion but not route information. The 960 runs cover both layouts, both workload lengths, four fleet sizes and 30 paired seeds, with Holm over the 16 settings of each metric. Retraining the control reproduced D exactly (the search hit the 300 s limit, cost 4,096). Without the congestion predicates the search completed in 90.4 s and returned a program of three clauses and 12 literals with a cost of 4,088; both had a precision of about 0.58 and a recall of about 0.24 on the training examples.
 
 \begin{table}[!t]
     \caption{Ablation: D without congestion predicates minus D, range over the four fleet sizes (30 paired seeds each). Coverage in percentage points; $^*$ Holm-significant in the stated number of fleet sizes.}
@@ -177,15 +177,15 @@ Removing the congestion predicates produced no detectable change in makespan (Ta
 \subsection{Discussion}
 \label{sec:VI-I}
 
-\textbf{Imitation is limited by what the rules can express.} Imitation produced executable rules (RQ2) but no behaviour beyond the teachers': the imitations of multi-criteria and Hungarian were slower than their teachers in all eight W100 settings, the students that beat their teachers are only partly learned, and two of the three multi-teacher policies collapsed onto auction. Nothing in the imitation signal records whether a choice turned out well.
+\textbf{Imitation added no behaviour beyond the teachers.} Imitation produced executable rules (RQ2) but no behaviour beyond the teachers': the imitations of multi-criteria and Hungarian were slower than their teachers in all eight W100 settings, the students that beat their teachers are only partly learned, and two of the three multi-teacher policies collapsed onto auction. Nothing in the imitation signal records whether a choice turned out well.
 
-\textbf{Outcome-aware supervision helped against imitation, but its source is not identified.} D was faster than the imitation of its own teacher in all 16 settings and faster than the teacher in five H100 settings (Secs.~\ref{sec:VI-D} and \ref{sec:VI-E}). Three findings limit what this shows. The rollout oracle was 4.34 \% faster than its teacher on the training workloads \cite{bertsekas1997rollout}, yet D was not faster than the teacher on W100, so most of the oracle's advantage was not carried into the rules. At most 2.3 \% of D's positive examples differ from the teacher's choice in the same state (Sec.~\ref{sec:V-G}), and in development a classifier could barely separate the oracle's preferred pair (Sec.~\ref{sec:VI-B}). And D's training states come from 300-order oracle trajectories, which is known to matter for imitation \cite{ross2011dagger}, so different states and thresholds may explain much of D's advantage over B. The campaigns compare two complete pipelines and cannot separate these explanations.
+\textbf{Outcome-aware supervision helped against imitation, but its source is not identified.} D was faster than the imitation of its own teacher in all 16 settings and faster than the teacher in five H100 settings (Secs.~\ref{sec:VI-D} and \ref{sec:VI-E}). Three findings limit what this shows. The rollout oracle was 4.34 \% faster than its teacher on the training workloads, yet D was not faster than the teacher on W100, so most of the oracle's advantage was not carried into the rules. At most 2.3 \% of D's positive examples differ from the teacher's choice in the same state (Sec.~\ref{sec:V-G}), and in development a classifier could barely separate the oracle's preferred pair (Sec.~\ref{sec:VI-B}). And D's training states come from 300-order oracle trajectories, which is known to matter for imitation \cite{ross2011dagger}, so different states and thresholds may explain much of D's advantage over B. The campaigns compare two complete pipelines and cannot separate these explanations.
 
 \textbf{The multi-teacher comparison is exploratory (SQ1).} Against pooled and plurality, which behave as auction, D was 4.18 \% to 6.45 \% faster on W100 and 6.42 \% to 12.23 \% on H100 in all settings; against majority the differences were small ($-$0.91 \% to +0.14 \% on W100, $-$1.50 \% to $-$0.15 \% on H100) and significant in four and six settings (Holm within a block of 12). These observations do not rank the supervision methods in general.
 
 \textbf{Transfer, route and congestion information.} Transfer favoured D, but with one held-out layout that differs in shape, aisle direction and station placement at once, no single property can be named as the cause. Removing the congestion predicates left makespan unchanged within the ablation's precision although the ablated program decided fewer picks itself, so training cost, rule coverage and closed-loop makespan did not move together; the effect of at most 2.88 percentage points more fallback picks may be too small to detect. Directed route length instead of Manhattan distance shortened a greedy allocator's run by 3.38 \% to 5.04 \% on W100 and 0.50 \% to 2.30 \% on H100 (SQ2), indirect evidence that route information matters, not tested for learned rules. Under uniform demand the vocabulary was not the limiting factor for D; congested or skewed demand could change this.
 
-\textbf{Scale, runtime and explanations.} From 70 to 100 robots D's makespan fell by 16 \% to 31 \% while total waiting grew by a factor of 2.5 to 4.6, so added robots increasingly wait rather than work. Its median decision time was close to its teacher's, but its slowest decisions exceeded the 3 s hold in 16 of 480 runs. Coverage is not quality (SQ4): B made 98 \% of its picks by rule yet was slower than D, and the multi-teacher policies made all their picks by rule yet mostly performed worse. Whether people understand the explanations \cite{anjomshoae2019explainable} was not measured.
+\textbf{Scale, runtime and explanations.} From 70 to 100 robots D's makespan fell by 16 \% to 31 \% while total waiting grew by a factor of 2.5 to 4.6, so added robots increasingly wait rather than work. Its decision time was close to its teacher's, but its slowest decisions exceeded the 3 s hold in 16 of 480 runs. Coverage is not quality (SQ4): B made 98 \% of its picks by rule yet was slower than D, and the multi-teacher policies made all their picks by rule yet mostly performed worse. Whether people understand the explanations \cite{anjomshoae2019explainable} was not measured.
 
 \textbf{Implications.} A three-clause program that names the conditions behind each pick can allocate at the decision time of the classical allocator it learned from, with a replayable reason for most picks, and it kept its advantage over imitation on a held-out layout. Under uniform demand, adding congestion predicates did not change makespan, and since the pipelines differ in more than their labels, the campaigns do not show that the source of supervision alone mattered; the information in the decision-time state, not only the learner, may limit how much of an oracle's improvement can be learned.
 
@@ -206,7 +206,7 @@ Tab.~\ref{tab:9} gives the status of every research question, of four secondary 
         RQ2 & Answered for assignment & Twelve executable programs of 1--5 clauses (Tab.~\ref{tab:8}), run online in 5,760 campaign runs; rejection of orders is not learned. \\\hline
         RQ3 & Partly answered & D faster than same-teacher imitation in 16/16 settings (Holm); the effect of the labels alone is not isolated. \\\hline
         RQ4 & Partly answered & Congestion part only: no detected makespan change without congestion predicates (0/16); route predicates kept in both arms. \\\hline
-        RQ5 & Answered & Descriptively for 70--100 robots: makespan $-$16 \% to $-$31 \%, waiting $\times$2.5 to $\times$4.6, median decision time 25--58 ms. \\\hline
+        RQ5 & Answered & Descriptively for 70--100 robots: makespan $-$16 \% to $-$31 \%, waiting $\times$2.5 to $\times$4.6, per-run median decision time 25--58 ms. \\\hline
         RQ6 & Partly answered & The quantities are reported side by side (Secs.~\ref{sec:VI-D} to \ref{sec:VI-G}); no controlled trade-off analysis. \\\hline
         SQ1 & Exploratory & D faster than pooled and plurality in 16/16 settings; within $-$1.50 \% to +0.14 \% of majority, significant in 10/16. \\\hline
         SQ2 & Answered (post hoc) & Directed route length beats Manhattan distance in a greedy allocator: nearest-Manhattan 3.38--5.04 \% slower on W100 (8/8), 0.50--2.30 \% on H100 (7/8). \\\hline
@@ -215,7 +215,7 @@ Tab.~\ref{tab:9} gives the status of every research question, of four secondary 
         H1 & Partly supported & D's mean completion time lower than B's in 16/16 settings, Holm-significant in 12; the training corpora differ. \\\hline
         H2 & Not tested as specified & No congested-scenario condition; total waiting is a proxy. D vs teacher: +2.76 \% to +17.75 \% on W100 (1/8 significant), $-$3.25 \% to $-$0.35 \% on H100 (0/8). \\\hline
         H3 & Not supported (congestion part) & No detected makespan difference in 16/16 settings, without equivalence margin; route component untested. \\\hline
-        H4 & Partly supported & No budget declared. Median 25--58 ms; slowest decision above the 3 s hold in 16/480 runs (max. 3.63 s); elapsed times under parallel load. \\\hline
+        H4 & Partly supported & No budget declared. Per-run median decision time 25--58 ms; slowest decision above the 3 s hold in 16/480 runs (max. 3.63 s); elapsed times under parallel load. \\\hline
         H5 & Insufficient evidence & D's clauses made 90.2 \% / 95.1 \% of its picks, all replayed exactly; no comparable measure for numerical baselines. \\\hline
     \end{tabular}
 \end{table*}

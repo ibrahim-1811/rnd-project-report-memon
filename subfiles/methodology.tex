@@ -32,12 +32,13 @@ All learned policies are trained on W100 workloads with seeds 104--110 and 70, 8
 \subsection{Warehouse Simulation, Traffic, Routing and Battery}
 \label{sec:V-B}
 
-Fig.~\ref{fig:1} shows the two layouts. H100 differs from W100 in shape, aisle orientation and station placement, and it was used neither for training nor for selecting policies. Every ordinary aisle is one-way, so the directed core of each layout has no two-way edge, and an automated check confirms that the core is strongly connected and that every terminal can be reached and left. Terminal cells (shelves, drop-offs, chargers, holding and parking cells) are entered from an aisle and left backwards through reversible access edges, and are never passed through. One-way aisles remove structural head-on deadlocks; on access edges, where robots can meet head-on, swaps are forbidden.
+Fig.~\ref{fig:1}(a, b) shows the two layouts. H100 differs from W100 in shape, aisle orientation and station placement, and it was used neither for training nor for selecting policies. Every ordinary aisle is one-way, so the directed core of each layout has no two-way edge, and an automated check confirms that the core is strongly connected and that every terminal can be reached and left. Terminal cells (shelves, drop-offs, chargers, holding and parking cells) are entered from an aisle and left backwards through reversible access edges, and are never passed through. One-way aisles remove structural head-on deadlocks; on access edges, where robots can meet head-on, swaps are forbidden.
 
 \begin{figure}[!t]
     \centering
-    \includegraphics[width=\linewidth]{F00b_warehouse_maps.pdf}
-    \caption{Warehouse layouts with 1 m cells. (a) W100 (40 $\times$ 54 cells, 552 shelves). (b) H100 (76 $\times$ 28 cells, 512 shelves). Both have 36 drop-offs, 24 chargers, 12 holding cells and 100 parking cells.}
+    \includegraphics[width=\linewidth]{F00b_warehouse_maps.pdf}\\[4pt]
+    \includegraphics[width=\linewidth]{F00c_gazebo_views.pdf}
+    \caption{Warehouse layouts with 1 m cells. (a) W100 (40 $\times$ 54 cells, 552 shelves). (b) H100 (76 $\times$ 28 cells, 512 shelves). Both have 36 drop-offs, 24 chargers, 12 holding cells and 100 parking cells. (c) Gazebo 3D view. (d) Gazebo top view during a run.}
     \label{fig:1}
 \end{figure}
 
@@ -65,7 +66,7 @@ where $D_{ro}$ is the directed route length in metres from the robot's position 
 
 A decision is made when robots are free and orders are pending. The dispatcher holds the first free robot for at most $q = 3$ s of simulated time so that several robots can be assigned together, skipping the hold, for example, when enough robots are free for all pending orders. It then offers the free robots that are not charge-due and a window of the oldest pending orders as wide as the fleet, extended in queue order if it contains no eligible pair, and the executor checks the returned pairs for eligibility and uniqueness before starting the missions. Both settings were fixed during development: with a window only as wide as the number of free robots, most decisions offered one robot and one order, on which every allocator agrees, and without the hold the exact allocators chose almost as the greedy ones did.
 
-An order is delivered when its drop-off service completes, which defines $t_o$ in Eq.~(\ref{eq:2}). Each run records the makespan, mean completion time, distance, energy, waiting time and charging events. A ROS 2 node can mirror the simulator in Gazebo for visualisation; Gazebo feeds nothing back into decisions, timing or measurements (Appendix C).
+An order is delivered when its drop-off service completes, which defines $t_o$ in Eq.~(\ref{eq:2}). Each run records the makespan, mean completion time, distance, energy, waiting time and charging events. A ROS 2 node can mirror the simulator in Gazebo for visualisation (Fig.~\ref{fig:1}(c, d)); Gazebo feeds nothing back into decisions, timing or measurements (Appendix C).
 
 \subsection{Classical Allocators as Baselines and Teachers}
 \label{sec:V-C}
@@ -132,18 +133,11 @@ Imitation tests whether rules can reproduce a known policy (RQ2) and provides th
 \subsection{Outcome-Aware Supervision: the Robust Rollout Oracle}
 \label{sec:V-G}
 
-Imitation labels record what a teacher did, not whether it worked. The oracle derives labels from outcomes instead. At each decision of a recorded teacher run, it tests a few alternative assignments by simulating the rest of the workload, and it changes the teacher's choice only if an alternative is better under each of three continuation policies. Fig.~\ref{fig:3} illustrates one decision and Alg.~\ref{alg:oracle} gives the procedure.
+Imitation labels record what a teacher did, not whether it worked. The oracle derives labels from outcomes instead. At each decision of a recorded teacher run, it tests a few alternative assignments by simulating the rest of the workload, and it changes the teacher's choice only if an alternative is better under each of three continuation policies. Alg.~\ref{alg:oracle} gives the procedure.
 
-\begin{figure}[!t]
-    \centering
-    \includegraphics[width=\linewidth]{R03b_robust_oracle.pdf}
-    \caption{One decision of the robust rollout oracle.}
-    \label{fig:3}
-\end{figure}
+The oracle rebuilds a recorded multi-criteria run and checks that configuration, map and orders are identical. Before each decision, it clones the complete simulator state, including robot positions, reservations, batteries, queues and pending events. Up to four distinct candidate pairs are proposed, in this order: the teacher's pair with the oldest order, called the pivot $b$; the cheapest other robot for the pivot's order, $c_{\mathrm{rob}}$; the order the pivot's robot would complete soonest among its other orders, $c_{\mathrm{ord}}$; and, as a control, one contested eligible pair $c_{\mathrm{rnd}}$ drawn by a seeded random generator. A candidate is imposed by forcing it into the teacher's matching: the teacher's other pairs are kept, pairs that conflict with the candidate are removed, and the two displaced partners are paired if both exist and can legally be paired.
 
-The oracle rebuilds a recorded multi-criteria run and checks that configuration, map and orders are identical. Before each decision, it clones the complete simulator state, including robot positions, reservations, batteries, queues and pending events. Up to four candidate pairs are proposed: the teacher's pair with the oldest order, called the pivot; the cheapest other robot for the pivot's order; the order the pivot's robot would complete soonest among its other orders; and, as a control, one contested eligible pair drawn by a seeded random generator. A candidate is imposed by forcing it into the teacher's matching: the teacher's other pairs are kept, pairs that conflict with the candidate are removed, and the two displaced partners are paired if both exist and can legally be paired.
-
-Each candidate is continued in its own clone to the end of the workload under each continuation policy $k \in \{$nearest-A*, multi-criteria, MILP$\}$, which makes all later decisions of that branch. A branch is scored by $s_k(c) = (M_k(c), F_k(c))$, the latest completion time and the sum of completion times of the orders completed after the clone point; a candidate whose branch stalls is discarded. The candidate with the lexicographically smallest mean score over the three continuations is selected, ties going to the earlier candidate, and it replaces the pivot $b$ only if it beats $b$ under every continuation, where
+Each candidate is continued in its own clone to the end of the workload under each continuation policy $k \in K = \{$nearest-A*, multi-criteria, MILP$\}$, which makes all later decisions of that branch. A branch is scored by $s_k(c) = (M_k(c), F_k(c))$, the latest completion time and the sum of completion times of the orders completed after the clone point; a candidate whose branch stalls is discarded. The candidate with the lexicographically smallest mean score over the three continuations is selected, ties going to the candidate with the lower list position $\mathrm{rank}(c)$, and it replaces the pivot $b$ only if it beats $b$ under every continuation, where
 
 \begin{equation}
 \begin{gathered}
@@ -155,30 +149,33 @@ Each candidate is continued in its own clone to the end of the workload under ea
 with margin $\delta = 2$ s and tolerance $\epsilon = 10^{-9}$ s. The first condition requires an earlier makespan; the second accepts an alternative that does not delay the makespan but lowers the total completion time. The oracle then executes the chosen matching and moves to the next decision, so later decisions start from states that include earlier overrides.
 
 \begin{algorithm}[!t]
-\caption{Robust rollout oracle for one recorded teacher run}
+\caption{Robust rollout oracle for one teacher run}
 \label{alg:oracle}
-\begin{algorithmic}[1]
-\Require teacher run $\rho$; continuations $K = (\text{nearest-A*}, \text{multi-criteria}, \text{MILP})$; $\delta = 2$\,s
-\State rebuild the simulator from $\rho$ and verify configuration, map and orders
-\For{each decision $d$ of the oracle trajectory}
-  \State $B \gets$ teacher matching at $d$; $b \gets$ pair of $B$ with the oldest order
-  \State $\mathcal{C} \gets \{b$, cheapest other robot for $b$'s order, quickest other order for $b$'s robot, random contested pair$\}$
-  \If{$|\mathcal{C}| < 2$}
-    \State execute $B$ and continue with the next decision
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\begin{algorithmic}
+\Require recorded teacher run $\rho$, continuation policies $K$
+\Ensure positive examples $P$
+\State $x \gets$ initial state of $\rho$;\; $\Omega \gets \emptyset$ \Comment{overrides}
+\ForAll{decisions $d$ of the oracle run, in order}
+  \State $B \gets$ teacher's matching in state $x$
+  \State $b \gets$ pair of $B$ with the oldest order \Comment{pivot}
+  \State $\mathcal{C} \gets \{b, c_{\mathrm{rob}}, c_{\mathrm{ord}}, c_{\mathrm{rnd}}\}$ \Comment{those that exist}
+  \If{$|\mathcal{C}| \ge 2$}
+    \ForAll{$c \in \mathcal{C}$ and $k \in K$} \Comment{each in a clone of $x$}
+      \State $s_k(c) \gets \textsc{Rollout}\big(x, \textsc{Force}(B, c), k\big)$
+    \EndFor
+    \State $\mathcal{C} \gets \{c \in \mathcal{C} : \text{no rollout of } c \text{ stalled}\}$
+    \State $\bar{s}(c) \gets \frac{1}{|K|}\sum_{k \in K} s_k(c)$ for all $c \in \mathcal{C}$
+    \State $c^{*} \gets \arg\min_{c \in \mathcal{C}} \big(\bar{s}(c), \mathrm{rank}(c)\big)$ \Comment{lexicographic}
+    \If{$b \in \mathcal{C}$, $c^{*} \neq b$, $\mathrm{beats}(s_k(c^{*}), s_k(b))\ \forall k$}
+      \State $B \gets \textsc{Force}(B, c^{*})$;\; $\Omega \gets \Omega \cup \{(d, c^{*})\}$
+    \EndIf
   \EndIf
-  \For{each $c \in \mathcal{C}$ and each $k \in K$}
-    \State clone the state, force $c$ into $B$, run to the end with policy $k$
-    \State $s_k(c) \gets (M_k(c), F_k(c))$; discard $c$ if the branch stalls
-  \EndFor
-  \State $c^{*} \gets \arg\min_{c} \big(\tfrac{1}{3}\sum_{k} s_k(c), \mathrm{rank}(c)\big)$ \Comment{lexicographic}
-  \If{$c^{*} \neq b$ \textbf{and} $\mathrm{beats}(s_k(c^{*}), s_k(b))$ for every $k \in K$}
-    \State execute $B$ with $c^{*}$ forced; record an override
-  \Else
-    \State execute $B$
-  \EndIf
+  \State $x \gets$ state after executing $B$ in $x$
 \EndFor
-\State replay $\rho$ with the recorded overrides; require identical decision and outcome records
-\State \Return the selected contested pairs of every replayed decision as positive labels
+\State $\rho' \gets$ replay of $\rho$ with $\Omega$ \Comment{must equal the oracle run}
+\State \Return $P \gets$ selected contested pairs of all decisions of $\rho'$
 \end{algorithmic}
 \end{algorithm}
 
@@ -234,7 +231,7 @@ The matcher (iterative or cardinality, as above), its tie keys and the fallback 
 \subsection{Explanation Generation and Replay Verification}
 \label{sec:V-J}
 
-Every pick of a learned policy records whether a clause or the fallback made it, and which clause. The explanation renders each body literal of that clause as a sentence with the decision-time values behind it, evaluated on the pairs that remained when the pick was made. A contrastive part names the runner-up and the condition it failed; a pick decided by the robot identifier is reported as an engineering tie-break, and a fallback pick as a fallback. At decision 50 of the W100 run with 1,500 orders, 100 robots and seed 201, for example, clause 2 of D assigned robot 57 to order O0386 and recorded: "robot\_057 takes O0386. Because robot\_057 finishes O0386 soonest (42 s, next best 44 s); robot\_057 has the most battery to spare for O0386 (76\% left after the trip, the way to a charger and the reserve); O0386 is the order robot\_057 finishes soonest (42 s). Why not robot\_081: robot\_081 would finish O0386 in 44 s, not the soonest (42 s); robot\_081 has less battery to spare for O0386 (75\% against 76\%)."
+Every pick of a learned policy records whether a clause or the fallback made it, and which clause. The explanation renders each body literal of that clause as a sentence with the decision-time values behind it, evaluated on the pairs that remained when the pick was made. A contrastive part names the runner-up and the condition it failed; a pick decided by the robot identifier is reported as an engineering tie-break, and a fallback pick as a fallback. At decision 50 of the W100 run with 1,500 orders, 100 robots and seed 201, for example, clause 2 of D assigned robot 57 to order O0386 and recorded: ``robot\_057 takes O0386. Because robot\_057 finishes O0386 soonest (42 s, next best 44 s); robot\_057 has the most battery to spare for O0386 (76\% left after the trip, the way to a charger and the reserve); O0386 is the order robot\_057 finishes soonest (42 s). Why not robot\_081: robot\_081 would finish O0386 in 44 s, not the soonest (42 s); robot\_081 has less battery to spare for O0386 (75\% against 76\%).''
 
 Explanations are verified by replay: for every recorded decision of a run, the candidate pairs are rebuilt from the run's records, the same rule artifact and matcher are run again, and the picks must equal the recorded ones; a single difference fails the check. A successful replay shows that the reason recorded for a pick is the reason that produced it.
 
