@@ -2,24 +2,23 @@
 \documentclass[../report.tex]{subfiles}
 
 \begin{document}
-    \section{Conclusions}
-    \label{sec:conclusions}
 
-    \subsection{Summary}
-    \label{sec:conclusions:summary}
-    This project studied whether inductive logic programming can learn readable robot--order allocation rules from the outcomes of decisions. We built a deterministic grid-warehouse testbed in which only the allocation policy changes, learned rules with Popper from decision-time predicates, and made outcome-aware labels with a robust rollout oracle. In 9,600 sealed runs on a training map and a held-out map, the outcome-aware rules beat plain imitation of the same teacher in every setting. They were slightly slower than their teacher on the training map and faster on the held-out map. Each of their decisions was explained by the clause that made it, and every explanation was confirmed by replay.
+\section{Conclusions}
+\label{sec:VII}
 
-    \subsection{Contributions}
-    \label{sec:conclusions:contributions}
-    \begin{itemize}
-        \item A deterministic warehouse testbed with one-way lanes, directed A* costs, reservation-based traffic and a battery model, in which all allocation policies share the same infrastructure.
-        \item An ILP pipeline from decision-time features to predicates, Popper rules and an online matcher, with a strict separation of decision-time inputs and realised outcomes.
-        \item A robust rollout oracle that changes a teacher's label only when the improvement holds under three different futures.
-        \item A sealed, pre-registered comparison of 20 policies on two maps, with exact and replay-checked explanations of every learned decision.
-    \end{itemize}
+\subsection{Summary}
+\label{sec:VII-A}
 
-    \subsection{Future Work}
-    \label{sec:conclusions:future_work}
-    Four steps follow directly from the limits of this work. First, train the outcome-aware rules and the imitation rules on the same workloads, so that the effect of the label type can be separated from the effect of the training data. Second, test the grid-aware predicates with a controlled ablation (RQ4). Third, make the oracle cheaper, for example with a fixed rollout horizon, so that it can label large workloads. Fourth, test more layouts and skewed demand, and run the learned rules on real robots.
+This project asked whether allocation rules that a person can read can be learned for a warehouse fleet of 70 to 100 robots, and whether labels derived from the outcomes of decisions make them better than rules that imitate a classical allocator. Twenty policies, eight classical allocators and twelve rule sets learned with Popper, were evaluated under identical routing, traffic and battery infrastructure in 9,600 sealed runs on a training and a held-out layout, and a supplementary ablation added 960 runs on fresh seeds, 10,560 in total. The outcome-aware rule set was faster than imitation of its teacher in all 16 settings. It was slightly slower than its teacher on the training layout (significantly in three of eight settings) and faster on the held-out layout (significantly in five of eight). Whether the outcome-based labels or other differences in its training caused this gain remains open, and in development no outcome-aware rule set beat its teacher. Removing the congestion predicates did not change makespan detectably. The rules decided most picks themselves within tens of milliseconds, with occasional decisions of more than 3 s, and every recorded decision of the outcome-aware rules was reproduced exactly by replay.
+
+\subsection{Contributions}
+\label{sec:VII-B}
+
+The project made five contributions, with the limits stated in Secs.~\ref{sec:VI-J} and \ref{sec:VI-K}. First, a deterministic simulation framework in which classical and learned allocators execute through the same routing, traffic and battery infrastructure, and in which decisions can be cloned, continued and replayed. Second, a relational representation of allocation decisions built only from decision-time information, with outcomes kept in labels. Third, rule sets learned from single teachers, from several teachers and from the labels of a robust rollout oracle that requires agreement under three continuation policies; the outcome-aware rules improved on imitation, but the contribution of the labels alone was not isolated. Fourth, a paired evaluation with tests fixed before the runs, on a training and a held-out layout, together with a supplementary ablation under a protocol frozen in advance, reporting negative and non-significant results alongside positive ones. Fifth, explanations of individual decisions by the clause that made them, with rule coverage and replay fidelity measured; their usefulness to people was not evaluated.
+
+\subsection{Future Work}
+\label{sec:VII-C}
+
+The most important open question is whether outcome-based labels by themselves improve the rules. An experiment that trains on the same states and workloads with teacher labels and with oracle labels would answer it. The route predicates should be ablated in the same way as the congestion predicates, so that the route part of RQ4 and H3 is tested for learned rules. Because a rollout oracle is expensive, cheaper labelling, for instance with rollouts from the learner's own states \cite{ross2011dagger}, would allow larger corpora. Congested and skewed demand should be designed as conditions, so that H2 and the value of congestion information can be tested, and further layouts and fleet sizes would show how far the results generalise. A runtime budget should be declared and decision time measured without parallel load before any claim about real-time deployment. Finally, a study with people is needed to establish whether the explanations are understood and useful, together with an explanation measure that also applies to numerical allocators.
 
 \end{document}

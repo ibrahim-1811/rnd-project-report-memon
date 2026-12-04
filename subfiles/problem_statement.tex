@@ -1,0 +1,37 @@
+%!TEX root = ../report.tex
+\documentclass[../report.tex]{subfiles}
+
+\begin{document}
+
+\section{Problem Statement}
+\label{sec:III}
+
+This research focuses on learning allocation rules for online order assignment in a warehouse with 70 to 100 robots, where the choice of robot for each order affects routing, traffic and charging. The study aims to determine whether symbolic rules learned from the outcomes of decisions complete a workload faster than rules learned by imitating classical allocators, and whether the decisions stay traceable to the rule that made them. For this, eight classical allocators and twelve learned rule sets, which differ only in the allocation policy, are compared on two warehouse layouts by completion time, waiting time, decision time, rule size and the share of decisions explained by a rule. The project addresses six research questions and five hypotheses, taken from the project proposal.
+
+\textbf{RQ1} How can robot states, task states, grid path features, and execution outcomes be represented as symbolic ILP predicates?
+
+\textbf{RQ2} Can ILP learn compact and executable task allocation rules from multi-strategy simulation traces?
+
+\textbf{RQ3} Does outcome-aware labeling improve allocation performance compared with direct teacher imitation?
+
+\textbf{RQ4} Do grid-aware predicates improve allocation quality compared with ILP rules that do not use path and congestion features?
+
+\textbf{RQ5} How does the learned policy behave as the fleet grows from 70 to 100 robots?
+
+\textbf{RQ6} What is the trade-off between operational performance, runtime, rule complexity, and explanation coverage?
+
+\textbf{H1} Outcome-aware ILP will reduce mean task completion time compared with single-teacher ILP imitation.
+
+\textbf{H2} Outcome-aware ILP will reduce congestion delay compared with nearest-robot and score-based baselines in congested warehouse scenarios.
+
+\textbf{H3} Grid-aware predicates will improve allocation quality compared with ILP rules that use only distance, battery, and workload.
+
+\textbf{H4} Outcome-aware ILP will keep allocation runtime low enough for online task allocation with 70, 80, 90, and 100 robots.
+
+\textbf{H5} Outcome-aware ILP will provide higher explanation coverage than non-symbolic or purely numerical baselines.
+
+The implemented study departs from the proposal. It uses a uniform pool of orders without priorities, release times or deadlines instead of five scenario types; costs routes by directed route length, with congestion entering only as decision-time predicates; learns assignments only, not rejections; and compares alternatives in its oracle by the time of the last delivery and the sum of completion times. All seven strategies that the proposal made mandatory are included, the score-based one as the multi-criteria allocator; the optional genetic-algorithm baseline was not implemented.
+
+These departures limit what some questions can answer (Tab.~\ref{tab:9}). RQ5 and H4 are answered descriptively from four fleet sizes, and RQ4 and H3 in part, because the ablation removes only the congestion predicates. H2 and H5 cannot be tested as worded: congested scenarios were not designed as a separate condition, and no coverage measure exists for numerical baselines. RQ3 and H1 compare complete learning pipelines, not labels alone (Sec.~\ref{sec:V-A}).
+
+\end{document}

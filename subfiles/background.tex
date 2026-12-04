@@ -2,26 +2,101 @@
 \documentclass[../report.tex]{subfiles}
 
 \begin{document}
-    \section{Background}
-    \label{sec:background}
 
-    \subsection{The Allocation Problem}
-    \label{sec:background:problem}
-    A warehouse holds a fleet $R$ of robots and a workload of orders. An order has the fields \texttt{order\_id, item\_id, shelf\_id, quantity, dropoff\_id}. A robot executes an order by driving to the shelf or shelves of the order, picking, driving to the drop-off and dropping. Orders have no priorities, release times or deadlines. All orders of a workload are queued at the start in a fixed first-in-first-out (FIFO) sequence.
+\section{Background}
+\label{sec:IV}
 
-    Allocation happens at \emph{decision} times $t$, when robots become free. Let $R_t \subseteq R$ be the free robots that have enough battery, and let $W_t$ be the window of the oldest pending orders, with $|W_t|$ at most the fleet size. A \emph{pair} $(r, o)$ with $r \in R_t$ and $o \in W_t$ is \emph{eligible} if the robot can finish the order and still reach a charger with a reserve (Sec.~\ref{sec:system:battery}). A decision is a matching of eligible pairs: each robot gets at most one order and each order at most one robot.
+\subsection{Online Multi-Robot Task Allocation}
+\label{sec:IV-A}
 
-    The allocator sees only the state at time $t$. It does not know how long robots will wait in traffic, when they will need to charge or how later decisions will turn out. These are \emph{outcomes}, and they are measured after the decision. The main performance measure is the order makespan, the time at which the last order of the workload is completed. Secondary measures are the mean completion time, total distance, energy, waiting time and number of charging sessions.
+The warehouse problem is an iterated single-task, single-robot, instantaneous assignment problem in the taxonomy of Gerkey and Matari\'c \cite{gerkey2004formal}: orders are assigned whenever robots become free.
 
-    \subsection{Inductive Logic Programming and Popper}
-    \label{sec:background:ilp}
-    ILP learns a set of logic rules, called a hypothesis $H$, from background knowledge $B$, positive examples $E^+$ and negative examples $E^-$ \cite{cropper2022ilp}. Ideally, $B \cup H$ entails every example in $E^+$ and no example in $E^-$. In this project an example is a pair at a decision, for instance \texttt{assign(d7,r12,o340)}. The background knowledge is a set of facts about that decision, such as \texttt{best\_finish\_for\_order(d7,r12,o340)}. A learned rule looks like
-    \begin{center}
-        \texttt{assign(D,R,O) :- best\_finish\_for\_order(D,R,O),}\\
-        \texttt{\hspace{4em}near\_best\_cost\_for\_robot(D,R,O).}
-    \end{center}
-    It reads: assign robot $R$ to order $O$ at decision $D$ if $R$ gives the earliest estimated finish for $O$ and $O$ is close to the cheapest order for $R$.
+At a decision time $t$, let $R_t$ be the robots offered for assignment, $O_t$ the window of pending orders and $E_t \subseteq R_t \times O_t$ the eligible pairs, those for which a route exists and the robot has enough energy (Sec.~\ref{sec:V-B}). A decision chooses binary variables $x_{ro}$ for $(r,o) \in E_t$ such that
 
-    Popper \cite{cropper2021popper} searches the space of such rules. A \emph{bias} limits the search: it declares which predicates may be used and sets limits on the number of variables, body literals and clauses. Popper generates a candidate program, tests it on the examples and turns each failure into constraints that remove similar programs from the search. With noisy examples, Popper does not require a perfect fit and instead minimises a score that trades errors against program size \cite{hocquette2024noisy}. The result is a short program that can be read by a person and executed directly.
+\begin{equation}
+\begin{gathered}
+\sum_{o:(r,o)\in E_t} x_{ro} \le 1 \quad \forall r \in R_t, \\ \sum_{r:(r,o)\in E_t} x_{ro} \le 1 \quad \forall o \in O_t,
+\end{gathered}
+\label{eq:1}
+\end{equation}
+
+so a decision is a matching in the bipartite graph of robots and orders. Allocators differ in the matching they choose: a cost-based allocator scores each pair, for example by its route length $C_{ro}$ or its estimated completion time $T_{ro}$, and selects a matching that is cheap under that score.
+
+The quality of an allocation is known only after execution. If order $o$ is delivered at time $t_o$, the makespan of a workload of $N$ orders and its mean completion time are
+
+\begin{equation}
+M = \max_{o} t_o, \qquad \bar{t} = \frac{1}{N}\sum_{o} t_o .
+\label{eq:2}
+\end{equation}
+
+The makespan $M$ is the primary measure of this report. Neither quantity is a sum of per-decision costs: an assignment changes where robots are, which aisles they occupy and which orders remain, and so it changes every later decision. A sequence of matchings that is optimal at each decision therefore need not minimise $M$. The report separates the information available at a decision, its \emph{state}, from the \emph{outcomes} that follow it, such as realised waiting, completion times and energy use, which no allocator knows when it decides.
+
+\subsection{Directed Warehouse Graphs and A* Routing}
+\label{sec:IV-B}
+
+A warehouse floor divided into square cells can be modelled as a directed graph $G = (V, A)$, in which $V$ contains the traversable cells and an arc $(u,v) \in A$ allows a robot to move from cell $u$ to the adjacent cell $v$. A one-way aisle contains only one of the two arcs between neighbouring cells. Shelves, drop-offs and chargers are terminal cells: they are connected to an adjacent aisle cell in both directions, so a robot can enter and leave them, but a route may not pass through them.
+
+A* \cite{hart1968formal} computes a minimum-cost path from a start node $s$ to a goal. It expands nodes in increasing order of
+
+\begin{equation}
+f(n) = g(n) + h(n),
+\label{eq:3}
+\end{equation}
+
+where $g(n)$ is the cost of the best path found so far from $s$ to $n$ and $h(n)$ estimates the cost from $n$ to the goal. A* is guaranteed to find an optimal path whenever $h$ never overestimates the remaining cost \cite{hart1968formal}. On a grid of unit cells with moves in four directions, the Manhattan distance $|x_n - x_g| + |y_n - y_g|$ to the goal $g$ is such an estimate, because every path needs at least that many moves, and one-way restrictions can only lengthen paths. The Manhattan distance is therefore a lower bound on the directed route length, and the gap between the two is the detour that the lane directions impose. This gap is why an allocator that ranks robots by Manhattan distance can choose differently from one that ranks them by directed A* route length.
+
+\subsection{Classical Allocation Algorithms}
+\label{sec:IV-C}
+
+Three families of algorithms supply the classical allocators of this study. Greedy allocators sort the eligible pairs by a key, such as route length, estimated finish time or a weighted score, and accept each pair in turn if neither its robot nor its order has been assigned. The result is a maximal matching: no further pair can be added, but a different choice could have assigned more pairs or reached a lower total cost, and an early choice is never revised.
+
+Market-based allocators let robots bid for tasks on the basis of estimated costs and utilities, and the quality of their solutions depends on these estimates \cite{dias2006market}. In a sequential single-item auction, tasks are offered one at a time, and each goes to the lowest bidder among the robots that are still free.
+
+Exact allocators solve an optimisation problem at each decision. Maximising the number of assignments and then minimising the sum of the selected costs under (1) is the linear assignment problem, which Kuhn's Hungarian method solves exactly \cite{kuhn1955hungarian}; Gerkey and Matari\'c give its running time as $O(mn^2)$ for $m$ robots and $n$ tasks \cite{gerkey2004formal}. Minimising the largest selected cost instead gives a bottleneck assignment problem. It can be written as a mixed-integer linear program in which a continuous variable $z$ bounds the cost of every selected pair and is minimised. The two objectives can disagree, and neither accounts for the effect of a decision on later decisions (Sec.~\ref{sec:IV-A}).
+
+\subsection{Inductive Logic Programming}
+\label{sec:IV-D}
+
+Inductive logic programming (ILP) induces logic programs from examples \cite{muggleton1991ilp}. In the setting of learning from entailment, as presented by Cropper and Duman\v{c}i\'c \cite{cropper2022ilp}, the input is background knowledge $B$, positive examples $E^+$ and negative examples $E^-$, and the goal is a hypothesis $H$ that, together with $B$, entails every positive example ($H$ is complete) and no negative example ($H$ is consistent):
+
+\begin{equation}
+\forall e \in E^{+}: B \cup H \models e, \qquad \forall e \in E^{-}: B \cup H \not\models e .
+\label{eq:4}
+\end{equation}
+
+In this project, $B$ is a set of ground facts that describe one decision, an example is an atom \texttt{assign(d,r,o)} stating that robot \texttt{r} should or should not take order \texttt{o} at decision \texttt{d}, and $H$ is a set of definite clauses such as
+
+{\footnotesize
+\begin{verbatim}
+assign(D,R,O) :-
+    best_finish_for_order(D,R,O),
+    near_charger_after_order(D,R,O).
+\end{verbatim}
+}
+
+The clause reads: at decision \texttt{D}, assign robot \texttt{R} to order \texttt{O} if no other robot can finish \texttt{O} sooner and the robot ends close to a charger after \texttt{O}. The relations in the body are \emph{predicates} defined on decision-time features, and \texttt{assign/3} is the \emph{target}. A clause covers a pair if every literal of its body is a fact of $B$ for that pair, and a hypothesis covers a pair if any of its clauses does. Learned clauses can therefore be read as rules and executed as a policy: given the facts of a new decision, they determine which pairs are covered.
+
+A language bias declares which predicates may appear in the head and body and sets limits on variables, literals and clauses, which makes the search finite and keeps rules short.
+
+\subsection{Popper, Noisy Learning and Minimum Description Length}
+\label{sec:IV-E}
+
+Popper \cite{cropper2021popper} learns from failures. It generates a hypothesis from the space defined by the bias, tests it on the examples and turns a failure into constraints on later hypotheses. A hypothesis that entails a negative example is too general, and its generalisations are pruned; a hypothesis that misses a positive example is too specific, and its specialisations are pruned. The loop continues until a solution is found or the space is exhausted.
+
+Labels obtained from allocators are noisy: the same facts can describe a pair that was chosen in one decision and passed over in another, so a hypothesis that is both complete and consistent may not exist. Hocquette et al. \cite{hocquette2024noisy} extend learning from failures to noisy examples by searching for a hypothesis of minimum description length (MDL). Their MDL cost of a hypothesis $h$ is
+
+\begin{equation}
+\mathrm{cost}(h) = \mathrm{size}(h) + fn(h) + fp(h),
+\label{eq:5}
+\end{equation}
+
+where $\mathrm{size}(h)$ is the number of literals in $h$, and $fn(h)$ and $fp(h)$ are its false negatives and false positives on the training examples. A literal is worth adding only if it removes at least as many errors as it adds to the size, so the cost favours short programs over programs that fit every example.
+
+\subsection{Rollout-Based Policy Improvement}
+\label{sec:IV-F}
+
+Rollout improves a base heuristic by simulation. In the formulation of Bertsekas, Tsitsiklis and Wu \cite{bertsekas1997rollout}, a heuristic $H$ constructs a complete solution from any state $j$ with cost $H(j)$. The rollout algorithm builds its solution step by step: at each step it runs $H$ to completion from every possible next state and moves to the next state with the lowest $H(j)$. If $H$ is sequentially consistent or, more generally, sequentially improving, the rollout solution is no worse than the solution of $H$ (Propositions 1 and 2); without that property, rollout can produce a worse solution.
+
+In warehouse allocation, a state is the complete simulator state at a decision, a next state results from committing one candidate assignment, and a classical allocator that completes the workload plays the role of $H$, with the resulting makespan as its cost. Sec.~\ref{sec:V-G} uses rollout offline, only to label training decisions, and departs from this formulation in three respects: it evaluates a small set of candidate assignments rather than every possible one, it requires the selected candidate to win under three different base policies, and it does not establish that these policies are sequentially consistent. The improvement property of rollout therefore does not carry over to the oracle, and the learned rules imitate its labels rather than perform the rollout themselves.
 
 \end{document}

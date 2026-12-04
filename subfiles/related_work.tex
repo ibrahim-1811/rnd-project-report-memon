@@ -2,26 +2,78 @@
 \documentclass[../report.tex]{subfiles}
 
 \begin{document}
-    \section{Related Work}
-    \label{sec:related_work}
 
-    \subsection{Multi-Robot Task Allocation}
-    Gerkey and Matari\'c \cite{gerkey2004formal} classify MRTA problems along three axes: whether a robot does one or several tasks at a time, whether a task needs one or several robots, and whether assignment is instantaneous or planned over time. In this project each robot carries one order at a time and each order needs one robot. Allocation is repeated every time robots become free. Korsah et al.\ \cite{korsah2013comprehensive} extend the taxonomy to problems where the value of one assignment depends on others. This is the case here, because robots share aisles and chargers.
+\section{Related Work}
+\label{sec:II}
 
-    Market-based methods let robots bid for tasks; Dias et al.\ \cite{dias2006market} survey them. Choi, Brunet and How \cite{choi2009consensus} make auctions decentralised and robust with a consensus step. Nunes and Gini \cite{nunes2015multi} use sequential single-item auctions for tasks with time windows. When all costs are known, an optimal one-to-one assignment can be computed with the Hungarian method \cite{kuhn1955hungarian} or with a mixed-integer linear program. Our classical baselines cover these families: greedy rules, a sequential auction, the Hungarian method and a mixed-integer linear program.
+Gerkey and Matari\'c \cite{gerkey2004formal} classify multi-robot task allocation (MRTA) problems by whether robots execute one task or several at a time, whether tasks need one robot or several, and whether assignments are instantaneous or planned over time. With single-task robots, single-robot tasks and instantaneous assignment, MRTA is the optimal assignment problem, which the Hungarian method \cite{kuhn1955hungarian} solves exactly and fast enough to run inside a control loop. The warehouse problem studied here is an iterated instance of this class: each robot carries one order, each order needs one robot, and assignments are recomputed whenever robots become free. Korsah, Stentz and Dias \cite{korsah2013comprehensive} point out that the taxonomy assumes independent tasks. Shared aisles and chargers break this assumption, because the cost of one assignment depends on the routes and charging needs of the robots assigned around it.
 
-    \subsection{Warehouse Fleets and Multi-Robot Paths}
-    Wurman, D'Andrea and Mountz \cite{wurman2008coordinating} describe a warehouse system with hundreds of mobile robots. In lifelong pickup-and-delivery, agents are assigned tasks over time and must plan collision-free paths \cite{ma2017lifelong}. Li et al.\ \cite{li2021lifelong} solve lifelong path finding in large warehouses with a rolling horizon. Leet et al.\ \cite{leet2023ccmp} assign tasks and plan motion in warehouses with up to one million products by splitting the warehouse into traffic components with contracts. Silver \cite{silver2005cooperative} introduced the space-time reservation table that lets agents plan around each other. These works mainly improve path planning and coordination. In this project, routing and traffic are fixed infrastructure, so that the effect of the allocation policy can be measured alone.
+Market-based methods allocate tasks through bids. Dias et al. \cite{dias2006market} report that their solution quality depends on cost estimates that are sometimes difficult to specify accurately, and that frequent auctions and complex bids can limit scalability. Nearest-robot rules, auctions and optimal assignment can each be traced in their own terms, but the criterion is fixed in advance and, in the forms used as baselines here, does not change with the outcomes it produces. Branke et al. \cite{branke2016automated} describe the manual design of dispatching rules for production scheduling as tedious trial and error, and review hyper-heuristics that generate better rules automatically. Ferreira et al. \cite{ferreira2022dispatching} use genetic programming to derive compact dispatching rules for dynamic job shop scheduling, evaluating the rules against simulated scheduling outcomes.
 
-    \subsection{Learning-Based Allocation}
-    Several works learn allocation policies with neural networks. Wang and Gombolay \cite{wang2020learning} learn scheduling policies for multi-robot teams with graph attention networks. Paul, Ghassemi and Chowdhury \cite{paul2022capam} learn allocation policies over graphs with capsule attention networks that scale to larger problems. Agrawal, Bedi and Manocha \cite{agrawal2023rtaw} use attention-based reinforcement learning for allocation in warehouses. Park, Kang and Choi \cite{park2022cooperative} allocate robots to tasks one by one with deep reinforcement learning and a cross-attention mechanism. These methods can perform well, but the learned policy is a network and its decisions are not readable.
+Assignment cost depends on the route. A* search \cite{hart1968formal} finds a minimum-cost path with an admissible heuristic, and cooperative pathfinding \cite{silver2005cooperative} separates the paths of many robots in time through a reservation table. Lifelong multi-agent pickup and delivery combines assignment and path planning for tasks that arrive online, with automated warehouses as the motivating application \cite{ma2017lifelong}. Chen et al. \cite{chen2021integrated} show that assignment and movement should not be treated separately: sequential methods assign tasks by lower-bound path estimates and plan paths afterwards, and although faster, they were never the best in solution cost against an integrated method that values each assignment by its actual delivery cost. In a second study, Chen et al. \cite{chen2024traffic} show that paths that are optimal for each agent alone create congestion, so that beyond a certain fleet density adding agents reduces throughput. These methods search for paths or joint plans under a known objective. The project takes A* routing and reservations from them as fixed infrastructure and asks instead which route and congestion information an allocation rule should use.
 
-    \subsection{Inductive Logic Programming and Interpretable Policies}
-    ILP learns a logic program that, together with background knowledge, explains positive examples and excludes negative ones \cite{muggleton1991ilp, cropper2022ilp}. Popper \cite{cropper2021popper} learns programs from failures: it generates a program, tests it on the examples and uses the failure to prune the search space. Hocquette et al.\ \cite{hocquette2024noisy} extend this to noisy data with a minimum description length score, which matters here because teacher and oracle labels are not perfectly consistent. ILASP \cite{law2020ilasp} and FastLAS \cite{law2020fastlas} learn answer set programs. Other work makes control policies interpretable by extracting decision trees from neural policies \cite{bastani2018verifiable} or by searching for programmatic policies \cite{verma2018programmatically}. Surveys of explainable planning and of explainable agents and robots \cite{chakraborti2020emerging, anjomshoae2019explainable} review how such systems explain their decisions to people. In this project, an explanation is the learned rule that made a decision, so it can be checked against the run.
+Learned allocators replace the predefined criterion with a learned one. Wang and Gombolay \cite{wang2020learning} train graph attention networks for multi-robot scheduling by imitating expert demonstrations. Agrawal, Bedi and Manocha \cite{agrawal2023rtaw} report up to 14\,\% lower total travel delay than greedy and regret-based baselines in warehouse allocation, and Park, Kang and Choi \cite{park2022cooperative} solve allocation as a sequential decision problem with cross-attention. In all three the policy is held in network weights. Park, Kang and Choi read their attention weights as the importance of each task to each robot, but report that the network is harder to interpret than a greedy baseline whose plan can be anticipated. This is a limitation reported for one method, not for all neural allocators, and the extraction methods below can explain such policies. Gaber et al. \cite{gaber2026grand} combine reinforcement learning with minimum-cost flow and local assignment, evaluating warehouse fleets of up to 500 agents. What none of these allocators provides is the policy as conditions on the warehouse state that an engineer could check.
 
-    \subsection{Rollout and This Project}
-    Rollout algorithms improve a base heuristic by simulating each possible next action followed by the base heuristic, and then taking the best action \cite{bertsekas1997rollout}. Our oracle uses this idea offline to produce training labels. It differs in one respect: it accepts an alternative only if it wins under several base policies, which protects the labels against choices that were lucky in one simulated future.
+An interpretable policy can be extracted from a stronger one. VIPER \cite{bastani2018verifiable} extracts decision trees from a neural policy by extending DAgger \cite{ross2011dagger} with the expert's Q-function. Chen et al. \cite{chen2025hydraviper} investigate coordinated decision-tree extraction for multi-agent reinforcement learning, balancing policy performance and computational requirements. Verma et al. \cite{verma2018programmatically} learn policies as programs under the guidance of a trained neural policy. Inductive logic programming (ILP) learns logic programs directly: from background knowledge and positive and negative examples, it searches for rules that generalise the examples \cite{muggleton1991ilp, cropper2022ilp}. Such rules are human-readable and can be learned from few examples, but noisy examples make a rule set that is both complete and consistent hard to find \cite{cropper2022ilp}. Popper \cite{cropper2021popper} generates a candidate program, tests it on the examples and turns each failure into constraints that prune the search. Hocquette et al. \cite{hocquette2024noisy} extend it to noisy data through a minimum description length criterion, and ILASP \cite{law2020ilasp} learns answer set programs. Closest in spirit to this project, Meli, Castellini and Farinelli \cite{meli2024logic} learn policy specifications with ILP from execution traces of POMDP solvers and use them as online heuristics, which performed better than neural baselines and similarly to handcrafted heuristics.
 
-    Our earlier workshop paper \cite{memon2026planrob} learned an allocation policy with ILP by imitating one teacher. This project keeps the idea of readable rules and adds four things: a grid warehouse with traffic and battery, several teachers, outcome-aware labels, and a test on a held-out warehouse layout.
+The PlanRob workshop paper of Memon et al. \cite{memon2026planrob} applied Popper to online MRTA and learned rules for assigning and deferring orders by imitating one symbolic teacher; the rules gave the best makespan where scheduling was hardest. Tab.~\ref{tab:1} contrasts that study with the present one, which keeps executable Popper rules and their explanation by the matched clause but changes the environment, the supervision and the evaluation.
+
+\begin{table}[!t]
+    \caption{Comparison of the previous PlanRob study \cite{memon2026planrob} and the present research.}
+    \label{tab:1}
+    \centering
+    \footnotesize
+    \begin{tabular}{L{0.18\linewidth} L{0.29\linewidth} L{0.32\linewidth}}
+        \hline
+        \cellcolor{gray!10!white} &
+        \cellcolor{gray!10!white} PlanRob &
+        \cellcolor{gray!10!white} Present Research \\\hline
+
+        Environment &
+        Simplified scheduling environment &
+        Directed grid-based warehouse \\\hline
+
+        Travel cost &
+        Euclidean distance &
+        Directed A* route cost \\\hline
+
+        Execution &
+        Mock fleet and battery eligibility &
+        Traffic reservations and battery charging model \\\hline
+
+        Fleet size &
+        5--20 robots &
+        70--100 robots \\\hline
+
+        Workload &
+        50 orders &
+        1,500 and 5,000 orders \\\hline
+
+        Repetitions &
+        3 per fleet size &
+        30 paired repetitions per setting \\\hline
+
+        Supervision &
+        Single-teacher imitation &
+        Single-teacher, multi-teacher and outcome-aware learning \\\hline
+
+        Learned predicates &
+        \texttt{assigned/2}, \texttt{defer/1} &
+        \texttt{assign/3} \\\hline
+
+        Evaluation &
+        Original simulation environment &
+        Training and held-out warehouse layouts \\\hline
+
+    \end{tabular}
+\end{table}
+
+Interpretable policies in the reviewed work are learned in different ways. VIPER and the work of Verma et al. and Chen et al. reproduce the actions of a neural expert, Meli et al. those of a POMDP solver and PlanRob those of a predefined teacher; VIPER also uses the expert's value estimates. Evolved dispatching rules and the rules of Veronese et al. are instead chosen by simulated or observed outcomes, but the former are arithmetic priority functions, which Branke et al. \cite{branke2016automated} note lose quality when restricted to interpretable forms, and the latter guide the exploration of a single reinforcement learning agent. When the teacher is a predefined heuristic, nothing in the training signal records whether its actions turned out well.
+
+Imitation has a known weakness: a learner trained only on the teacher's states can drift into states the teacher never visited, so DAgger \cite{ross2011dagger} collects expert labels on the states the learner itself visits. AggreVaTe \cite{ross2014aggrevate} and LOLS \cite{chang2015lols} go further and train on the consequences of actions. LOLS shows that the outcome of an action depends on the policy used to complete the episode, and that a learned policy can improve on a suboptimal reference. Veronese et al. \cite{veronese2025online} derive logical rules from execution trajectories ranked by cumulative return and use these rules to guide reinforcement learning exploration. Rollout algorithms \cite{bertsekas1997rollout} use the same idea at decision time: for each candidate decision they simulate a base heuristic from the resulting state and choose the best candidate, and if the heuristic is sequentially consistent the rollout policy is no worse than the heuristic. None of these works labels examples for a relational rule learner with rollout outcomes under several continuation policies. In multi-robot allocation, such labels depend on the policy assumed for all later assignments, as LOLS shows for the roll-out policy in general.
+
+Explanation research for planning and multi-robot systems is mainly concerned with people. Chakraborti, Sreedharan and Kambhampati \cite{chakraborti2020emerging} survey explainable planning, motivated by trust between people and AI systems. Anjomshoae et al. \cite{anjomshoae2019explainable} find in a systematic review that many studies of explainable agents and robots are conceptual, lack evaluation or use simple scenarios, and that 32\,\% report no evaluation. Schneider et al. \cite{schneider2024cemrs} generate contrastive explanations for multi-robot systems from task allocation, scheduling and motion planning; in their user studies the explanations helped users to find and resolve errors, but not to judge whether an overall plan was correct. These works explain plans produced by a separate planner. When the policy is itself a set of rules, one more property can be measured: whether the reason recorded for a decision is the reason that produced it. This report calls this property replay fidelity. A rule-based explanation needs it to be trusted, but it says nothing about whether the explanation helps a person.
+
+Existing research demonstrates that execution outcomes can guide policy improvement and interpretable rule learning. However, the reviewed warehouse allocation methods do not investigate the use of rollout outcomes under multiple continuation policies to generate training labels for executable relational allocation rules. This research investigates this supervision mechanism using ILP and evaluates the resulting policies in terms of operational performance, computational requirements, rule complexity and decision traceability across two warehouse layouts.
 
 \end{document}

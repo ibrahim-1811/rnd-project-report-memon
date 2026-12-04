@@ -6,12 +6,12 @@
     \label{sec:appendix}
 
     \subsection*{A. Use of AI Assistants}
-    The AI assistants Claude (Anthropic, used through Claude Code) and Codex (OpenAI) were used in this project as follows.
+    The AI assistants Claude Code (Anthropic) and ChatGPT (OpenAI) were used in this project as follows.
     \begin{itemize}
-        \item \textbf{Software development.} The assistants helped to write, refactor and test program code: the simulator, the data pipeline, the training and evaluation scripts, the dashboard and the cluster job scripts. Typical requests were of the form ``implement this specified module and its tests'' or ``find the cause of this failing test''.
-        \item \textbf{Not used for the research logic.} The research questions, the allocation and learning logic, the design of the oracle, the experimental design, the statistical protocol and the interpretation of the results are the author's own work. The experiments were run and checked by the author.
-        \item \textbf{Illustrations.} The assistants helped to produce the diagrams and plots of this report from the released data and code, for illustration.
-        \item \textbf{Report text.} The assistants helped to draft and edit the text of this report and to check the bibliographic data of the references. All text, numbers and citations were reviewed by the author.
+        \item \textbf{Dashboard and code.} The dashboard was built with the agentic AI assistant Claude Code also used to write the scripts that draw the plots and diagrams.
+        \item \textbf{Report text.} ChatGPT was used to refine the report and to paraphrase it for grammar and style.
+        % \item \textbf{Figures.} ChatGPT was used for figures of this report.
+        \item \textbf{Research work.} The research questions, the allocation and learning logic, the design of the oracle, the experimental design, the statistical protocol and the interpretation of the results are my own work. The experiments were run and checked by the me.
     \end{itemize}
 
     \subsection*{B. Abbreviations}
@@ -31,37 +31,12 @@
         \end{tabular}
     \end{center}
 
-    \subsection*{C. Reproducibility}
-    The code, the 12 released rule files and the campaign results are in the project repository (branch \texttt{release/final-submission}). The rule files and results are pinned by SHA-256 checksums. From the repository root, the statistics of this report can be checked with:
-    \begin{center}
-        \footnotesize
-        \texttt{python3 scripts/restore\_results.py --check}\\
-        \texttt{python3 scripts/restore\_results.py}\\
-        \texttt{pixi run python scripts/report/build\_report.py}
-    \end{center}
-    The last command checks the run data and reproduces every comparison in the released statistics before it writes the results page.
+    \subsection*{C. Code and Data}
+    The code, the 12 released rule files, the predicate definitions, the ROS 2 and Gazebo mirror and the campaign results are in the project repository, \url{https://github.com/ibrahim-1811/rnd_mrta_ilp_ws} (branch \texttt{release/final-submission}). Its README gives the commands that reproduce the statistics of this report.
 
-    \subsection*{D. Additional Figures}
+    \subsection*{D. A Recorded Decision of D's Training Corpus}
+    Tab.~\ref{tab:3} gives the features, predicates, rollout makespans and label of the decision followed in Secs.~\ref{sec:V-E} and \ref{sec:V-G}.
 
-    \begin{figure*}[!t]
-        \centering
-        \includegraphics[width=\textwidth]{E03_efficiency_heatmaps.pdf}
-        \caption{Throughput, distance per order, energy per order and waiting per order of all 20 policies in every setting, as the mean per-workload difference to \texttt{nearest\_astar} (blue is better). Descriptive; no tests.}
-        \label{fig:e03}
-    \end{figure*}
-
-    \begin{figure*}[!t]
-        \centering
-        \includegraphics[width=\textwidth]{R06_explanations.pdf}
-        \caption{Explanation and replay check. Each decision of D is rebuilt from the run record and re-run with the same rule file; an explanation is accepted only if it reproduces the recorded pick.}
-        \label{fig:r06}
-    \end{figure*}
-
-    \begin{figure*}[!t]
-        \centering
-        \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{T01_why_D_wins_on_H100.pdf}
-        \caption{Exploratory analysis of the H100 result (descriptive; no tests, no causal claim). (a, b) Makespan of the teacher and D relative to \texttt{nearest\_astar}; (c) map conditions; (d) which clause made each pick; (e) share of pairs that pass the 52\,m charger condition.}
-        \label{fig:t01}
-    \end{figure*}
+    \input{subfiles/appendix_tables}
 
 \end{document}

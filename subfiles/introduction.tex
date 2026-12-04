@@ -2,54 +2,59 @@
 \documentclass[../report.tex]{subfiles}
 
 \begin{document}
-    \section{Introduction}
-    \label{sec:introduction}
 
-    \subsection{Motivation}
-    \label{sec:introduction:motivation}
+\section{Introduction}
+\label{sec:I}
 
-    Many warehouses move goods with fleets of mobile robots \cite{wurman2008coordinating}. Each time robots become free, the system must decide which robot takes which order. This is the multi-robot task allocation (MRTA) problem \cite{gerkey2004formal, korsah2013comprehensive}. The choice matters: it sets how far robots drive, where they meet in traffic and when their batteries run low.
+Automated warehouses use fleets of mobile robots to transport inventory between storage locations and designated destinations \cite{wurman2008coordinating}. The allocation of orders among these robots constitutes a multi-robot task allocation (MRTA) problem, in which allocation decisions must consider robot availability, task requirements and operational constraints \cite{gerkey2004formal}. The quality of these decisions influences order completion time, fleet utilisation and warehouse throughput.
 
-    Classical allocators are well studied. They include nearest-robot rules, weighted scores, auctions \cite{dias2006market} and optimal assignment \cite{kuhn1955hungarian}. They are fast, but their output is a number such as a cost or a bid. They do not give a reason that an operator can read and check. Explainable decision making is an open need in planning and robotics \cite{chakraborti2020emerging, anjomshoae2019explainable}. Learned policies based on neural networks can adapt to a warehouse \cite{wang2020learning, agrawal2023rtaw}, but they are even harder to inspect.
+This research investigates the use of Inductive Logic Programming (ILP) to learn interpretable task allocation policies from simulated execution outcomes. The objective is to achieve competitive operational performance while retaining the ability to trace allocation decisions to explicit logical rules.
 
-    Inductive logic programming (ILP) learns logic rules from examples \cite{muggleton1991ilp, cropper2022ilp}. Such rules can be read by a person and executed by a program. Our earlier workshop paper showed that ILP can learn a readable allocation policy by imitating a classical teacher in a ROS~2 warehouse simulation \cite{memon2026planrob}. Imitation has a clear limit: the learner copies the teacher, including the teacher's mistakes. This project extends that work by learning from the outcomes of decisions.
+\subsection{Research Problem}
+\label{sec:I-A}
 
-    \subsection{Problem Statement}
-    \label{sec:introduction:problem_statement}
+Task allocation in warehouse environments involves dependencies between individual robot assignments and overall fleet behaviour. The suitability of a robot for an order depends on several factors, including its position, available battery capacity, expected travel distance and the current traffic conditions.
 
-    We want allocation rules that are (i) executable online, (ii) readable, so that each decision can be explained by the rule that made it, and (iii) informed by what actually happens after a decision, not only by what a teacher chose. Such rules must be tested fairly. All policies should run on the same warehouse, routing, traffic and battery model, so that a difference in results can only come from the allocation policy. Outcome information must also be kept out of the inputs that a policy sees at decision time. Otherwise the rules would use knowledge of the future that a real system does not have.
+In warehouses with directed aisles, geometric proximity does not necessarily correspond to the shortest feasible route. Similarly, assigning multiple robots to the same region may increase traffic waiting times, while insufficient battery capacity may introduce additional charging requirements. Consequently, an assignment that appears favourable at decision time may result in increased completion time during execution.
 
-    \subsection{Proposed Approach}
-    \label{sec:introduction:proposed_approach}
+Classical allocation strategies address these conditions through predefined decision criteria. Examples include nearest-robot allocation, weighted scoring, auction-based allocation and cost-matrix optimisation \cite{gerkey2004formal,dias2006market,kuhn1955hungarian}. Although their decisions can be traced to explicit costs and objectives, the criteria used by these strategies do not directly adapt to observed execution outcomes.
 
-    Fig.~\ref{fig:system} shows the system. A deterministic grid-warehouse simulator executes every run. Routing, traffic control, service times, battery drain and charging are fixed. Only the allocation policy changes. Eight classical allocators act as teachers. The ILP system Popper \cite{cropper2021popper} learns rules from decision-time predicates, such as ``this robot gives the earliest finish for this order''. We compare three kinds of supervision. Single-teacher and multi-teacher labels copy the teachers' choices. Outcome-aware labels come from a robust oracle. The oracle simulates the alternatives of a decision to the end of the workload and replaces the teacher's choice only when an alternative is better under three different future policies.
+Learning-based allocation methods provide an alternative by deriving policies from demonstrations or environmental interactions \cite{wang2020learning,agrawal2023rtaw}. However, policies represented by neural networks may be difficult to interpret at the level of individual allocation decisions \cite{park2022cooperative}.
 
-    \begin{figure*}[!t]
-        \centering
-        \includegraphics[width=\textwidth]{A01_system_context.pdf}
-        \caption{System context. Runs are started from a command line or a local dashboard and executed by one deterministic simulator. Only the allocation policy (orange box) changes between experiments. Learning is offline: recorded runs go to Popper, and the learned rule file is loaded at the start of a run.}
-        \label{fig:system}
-    \end{figure*}
+Inductive Logic Programming provides a symbolic learning approach in which policies are represented as executable logical rules \cite{cropper2022ilp}. Previous work by Memon et al. \cite{memon2026planrob} demonstrated the application of the ILP system Popper \cite{cropper2021popper} to task allocation through imitation of a predefined allocation strategy.
 
-    The research questions come from the project proposal. They are:
-    \begin{itemize}
-        \item \textbf{RQ1:} How can warehouse state, grid-based path features and outcomes be represented as symbolic predicates for ILP?
-        \item \textbf{RQ2:} Can ILP learn compact and executable allocation rules from MRTA traces?
-        \item \textbf{RQ3:} Does outcome-aware labelling improve allocation compared with single-teacher and multi-teacher imitation?
-        \item \textbf{RQ4:} Do grid-aware predicates improve allocation compared with rules that use only distance, battery and workload predicates?
-        \item \textbf{RQ5:} How does the learned policy behave as the fleet grows?
-        \item \textbf{RQ6:} What is the trade-off between performance, allocator runtime, rule size and explanation coverage?
-    \end{itemize}
-    Not all questions were answered as planned. RQ4 was not tested with a controlled ablation, and RQ5 was studied with 70--100 robots instead of the 20, 30 and 50 robots named in the proposal. Sec.~\ref{sec:evaluation:rq} gives the status of each question.
+Direct imitation, however, optimises agreement with the teacher's decisions rather than the operational outcomes of those decisions. A learned policy may therefore reproduce decisions that are suboptimal with respect to fleet performance.
 
-    The contributions of this project are:
-    \begin{enumerate}
-        \item a deterministic grid-warehouse testbed with one-way lanes, directed A* costs, reservation-based traffic and a battery model, shared by all allocation policies;
-        \item an ILP pipeline that turns decision-time warehouse state into predicates, learns rules with Popper and runs them online with exact, replay-checked explanations;
-        \item outcome-aware supervision through a robust rollout oracle that changes a teacher's label only when the improvement holds under three different futures;
-        \item a sealed evaluation of 20 policies on a training map and a held-out map with pre-registered statistics.
-    \end{enumerate}
+The research problem addressed in this project is whether execution outcomes can provide a more effective supervision signal for learning symbolic task allocation policies. In particular, the project investigates the relationship between allocation performance, grid-aware state representation and decision traceability.
 
-    The rest of the report is organised as follows. Sec.~\ref{sec:related_work} reviews related work and Sec.~\ref{sec:background} defines the allocation problem and ILP. Sec.~\ref{sec:system} describes the warehouse testbed and Sec.~\ref{sec:methodology} the learning method. Sec.~\ref{sec:evaluation} reports the experiments and Sec.~\ref{sec:conclusions} concludes.
+\subsection{Relevance}
+\label{sec:I-B}
+
+Task allocation influences the movement and utilisation of an entire robot fleet. As fleet size increases, interactions between robot assignments, shared routes and charging resources become increasingly relevant to warehouse performance.
+
+For fleet developers and system operators, understanding the basis of an allocation decision is also important. For example, assigning an order to a more distant robot may be justified by route accessibility, predicted completion time or battery availability. An allocation policy represented by explicit logical rules allows the conditions associated with such decisions to be inspected.
+
+Branke et al. \cite{branke2016automated} identify interpretability as an important consideration in the automated design of scheduling rules, particularly for their acceptance by operators and managers.
+
+The research is relevant to the development of interpretable fleet management policies and to the investigation of symbolic learning methods for MRTA. It provides a comparative evaluation of classical and learned allocation strategies under common simulation conditions.
+
+The scope of the evaluation is limited to simulation. Interpretability is assessed through rule complexity, learned rule coverage and replay verification. Human understanding of explanations and deployment on physical robot fleets are outside the scope of the experimental evaluation.
+
+\subsection{Approach}
+\label{sec:I-C}
+
+The research framework consists of a deterministic grid-based warehouse simulator, classical allocation strategies, a symbolic data representation, an ILP learning pipeline and an experimental evaluation framework. Sec.~\ref{sec:V-A} gives the system overview.
+
+The simulator incorporates directed A* routing \cite{hart1968formal}, reservation-based traffic management, order service times, battery consumption and charging operations. These components remain consistent across the allocation strategies within each experimental setting.
+
+Eight classical allocation strategies provide the baselines and supervision sources for learning. Robot states, order states and operational features are represented through symbolic predicates using information available at decision time.
+
+Three supervision approaches are investigated: single-teacher imitation, multi-teacher imitation and outcome-aware learning. The outcome-aware approach evaluates alternative assignments through simulation rollouts under three continuation policies. The resulting execution outcomes determine whether an alternative assignment satisfies the criteria for replacing the original teacher's decision.
+
+The learned policies are executed within the same simulation framework as the classical strategies. Each assignment records its associated learned rule or fallback mechanism, enabling subsequent analysis and replay verification.
+
+The main evaluation compares 20 allocation strategies across two warehouse layouts, four fleet sizes ranging from 70 to 100 robots, two workloads of 1,500 and 5,000 orders, and 30 paired repetitions per setting. A supplementary ablation experiment investigates the effect of excluding congestion predicates from the outcome-aware learning process.
+
+The report reviews related work (Sec.~\ref{sec:II}), states the problem, research questions and hypotheses (Sec.~\ref{sec:III}), gives the background (Sec.~\ref{sec:IV}) and the methodology (Sec.~\ref{sec:V}), presents the results (Sec.~\ref{sec:VI}) and concludes in Sec.~\ref{sec:VII}.
 
 \end{document}

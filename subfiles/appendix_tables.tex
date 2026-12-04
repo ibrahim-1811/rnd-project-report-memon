@@ -1,0 +1,25 @@
+\begin{table}[!htb]
+    \caption{One recorded decision of D's training corpus (W100, 90 robots, seed 106, decision 2, 34.7 s): robot 62 with the order chosen by the teacher and with the order chosen by the oracle.}
+    \label{tab:3}
+    \centering
+    \footnotesize
+    \begin{tabular}{L{0.42\linewidth} L{0.18\linewidth} L{0.18\linewidth}}
+        \hline
+        \cellcolor{gray!10!white}  & \cellcolor{gray!10!white} Teacher's pair & \cellcolor{gray!10!white} Oracle's pair \\\hline
+        Order (queue position) & O0119 (118) & O0179 (178) \\\hline
+        Route cost $C$ (m) & 66 & 50 \\\hline
+        Completion time $T$ (s) & 46.0 & 35.3 \\\hline
+        Energy margin $m$ (points) & 81.7 & 82.6 \\\hline
+        Charger distance $D$ (m) & 54 & 52 \\\hline
+        Multi-criteria score $S$ & 0.187 & 0.196 \\\hline
+        \texttt{best\_\allowbreak{}finish\_\allowbreak{}for\_\allowbreak{}order} & -- (robot 89: 38.0 s) & \cmark \\\hline
+        \texttt{earliest\_\allowbreak{}static\_\allowbreak{}finish} & -- & \cmark \\\hline
+        \texttt{best\_\allowbreak{}margin\_\allowbreak{}for\_\allowbreak{}order} & -- & \cmark \\\hline
+        \texttt{near\_\allowbreak{}best\_\allowbreak{}cost\_\allowbreak{}for\_\allowbreak{}robot} ($<$ 0.390) & \cmark (0.32) & \cmark (0) \\\hline
+        \texttt{near\_\allowbreak{}charger\_\allowbreak{}after\_\allowbreak{}order} ($\le$ 52 m) & -- & \cmark \\\hline
+        \texttt{oldest\_\allowbreak{}fifo} & -- & -- \\\hline
+        Makespan $M$ (s): nearest-A* / multi-criteria / MILP continuation & 416.67 / 408.67 / 404.33 & 397.33 / 403.33 / 386.00 \\\hline
+        Training label & negative & positive \\\hline
+        Clauses of D that cover the pair (Tab.~\ref{tab:4}) & none & 2 and 3 \\\hline
+    \end{tabular}
+\end{table}
